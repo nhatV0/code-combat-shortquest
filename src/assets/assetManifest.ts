@@ -1,0 +1,76 @@
+export const ASSET_BASE_URL = import.meta.env.BASE_URL || './';
+export const ASSET_VERSION = '20261214a';
+
+export const ASSETS = {
+  arenaStripBg: 'bg/arena_strip_bg.webp',
+  outputGateBase: 'props/output_gate_base.png',
+  outputGateCore: 'props/output_gate_core.png',
+  vfxPlayerBolt: 'vfx/vfx_player_bolt.png',
+  vfxBotBolt: 'vfx/vfx_bot_bolt.png',
+  playerAuraRingBack: 'rigs/player/aura_ring_back.png',
+  playerWingFinFar: 'rigs/player/wing_fin_far.png',
+  playerBodyCore: 'rigs/player/body_core.png',
+  playerWingFinNear: 'rigs/player/wing_fin_near.png',
+  playerCollarRingFront: 'rigs/player/collar_ring_front.png',
+  playerVisorHead: 'rigs/player/visor_head.png',
+  botAuraRingBack: 'rigs/bot/aura_ring_back.png',
+  botShieldFinFar: 'rigs/bot/shield_fin_far.png',
+  botBodyCore: 'rigs/bot/body_core.png',
+  botShieldFinNear: 'rigs/bot/shield_fin_near.png',
+  botCollarGuardFront: 'rigs/bot/collar_guard_front.png',
+  botOpticHead: 'rigs/bot/optic_head.png',
+  botBossCrownFx: 'rigs/bot/boss_crown_fx.png',
+  iconDice: 'ui/icon_dice.png',
+  iconShield: 'ui/icon_shield.png',
+  iconCombo: 'ui/icon_combo.png',
+  iconHint: 'ui/icon_hint.png',
+  iconHp: 'ui/icon_hp.png',
+} as const;
+
+export type AssetKey = keyof typeof ASSETS;
+export type LoadedAssetMap = Partial<Record<AssetKey, HTMLImageElement>>;
+
+export function assetUrl(key: AssetKey): string {
+  const base = ASSET_BASE_URL.endsWith('/') ? ASSET_BASE_URL : `${ASSET_BASE_URL}/`;
+  return `${base}assets/${ASSETS[key]}?v=${ASSET_VERSION}`;
+}
+
+export interface PreloadResult {
+  images: LoadedAssetMap;
+  failed: AssetKey[];
+}
+
+export async function preloadGameAssets(
+  onProgress?: (loaded: number, total: number) => void
+): Promise<PreloadResult> {
+  const keys = Object.keys(ASSETS) as AssetKey[];
+  const total = keys.length;
+  let completed = 0;
+  const images: LoadedAssetMap = {};
+  const failed: AssetKey[] = [];
+
+  await Promise.all(
+    keys.map(
+      (key) =>
+        new Promise<void>((resolve) => {
+          const img = new Image();
+          img.decoding = 'async';
+          img.onload = () => {
+            images[key] = img;
+            completed++;
+            onProgress?.(completed, total);
+            resolve();
+          };
+          img.onerror = () => {
+            failed.push(key);
+            completed++;
+            onProgress?.(completed, total);
+            resolve();
+          };
+          img.src = assetUrl(key);
+        })
+    )
+  );
+
+  return { images, failed };
+}
