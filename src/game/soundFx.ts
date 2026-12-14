@@ -116,6 +116,26 @@ class CyberSoundEngine {
     this.tone(660, 740, 0.07, 'sine', 0.04, 0);
   }
 
+  playPortalEnter(): void {
+    [440, 554.37, 659.25, 880].forEach((f, idx) => {
+      this.tone(f, f * 1.02, 0.22, 'triangle', 0.065, idx * 0.065);
+    });
+  }
+
+  playBuildingHover(): void {
+    this.tone(620, 760, 0.055, 'sine', 0.03, 0);
+  }
+
+  playBuildingEnter(): void {
+    this.tone(523.25, 659.25, 0.14, 'triangle', 0.075, 0);
+    this.tone(659.25, 987.77, 0.2, 'sine', 0.07, 0.07);
+  }
+
+  playLockedSlot(): void {
+    this.tone(360, 460, 0.09, 'sine', 0.045, 0);
+    this.tone(460, 390, 0.12, 'triangle', 0.04, 0.06);
+  }
+
   dispose(): void {
     if (this.ctx) {
       this.ctx.close().catch(() => {});

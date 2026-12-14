@@ -79,3 +79,108 @@ body,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   Fantasy Kingdom Login & City Landing Tokens + GPU Animations (Append-Only)
+   ========================================================================== */
+:root {
+  --fantasy-parchment: #FFF8E7;
+  --fantasy-parchment-edge: #EBD9B4;
+  --fantasy-input-bg: #FFFFFF;
+  --fantasy-hud-bg: rgba(30, 37, 56, 0.92);
+  --fantasy-gold-border: #C88F2B;
+  --fantasy-gold-cta: #F4B942;
+  --fantasy-gold-bright: #F7C95C;
+  --fantasy-ink-primary: #2B1B10;
+  --fantasy-ink-secondary: #5A3E2B;
+  --fantasy-hud-text: #FFF8E7;
+  --fantasy-hud-muted: #D6CBB8;
+  --fantasy-tower-sapphire: #135D96;
+  --fantasy-arena-crimson: #B53024;
+  --fantasy-clear-emerald: #147249;
+  --font-fantasy-display: 'Cinzel', Georgia, 'Times New Roman', serif;
+}
+
+.font-fantasy {
+  font-family: var(--font-fantasy-display);
+}
+
+@keyframes fantasy-cloud-drift-a {
+  0%, 100% {
+    transform: translate3d(-26px, 0, 0);
+  }
+  50% {
+    transform: translate3d(26px, 0, 0);
+  }
+}
+
+@keyframes fantasy-cloud-drift-b {
+  0%, 100% {
+    transform: translate3d(22px, 0, 0);
+  }
+  50% {
+    transform: translate3d(-22px, 0, 0);
+  }
+}
+
+@keyframes fantasy-portal-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fantasy-dungeon-spin-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fantasy-dungeon-spin-ccw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+/* Explicitly kept active on the 2 Fantasy screens per user requirement */
+.fantasy-anim-cloud-a {
+  animation: fantasy-cloud-drift-a 26s ease-in-out infinite !important;
+  will-change: transform;
+}
+
+.fantasy-anim-cloud-b {
+  animation: fantasy-cloud-drift-b 30s ease-in-out infinite !important;
+  will-change: transform;
+}
+
+.fantasy-anim-portal-spin {
+  animation: fantasy-portal-spin 18s linear infinite !important;
+  will-change: transform;
+}
+
+.fantasy-anim-dungeon-cw {
+  animation: fantasy-dungeon-spin-cw 8.5s linear infinite !important;
+  will-change: transform;
+}
+
+.fantasy-anim-dungeon-ccw {
+  animation: fantasy-dungeon-spin-ccw 9.5s linear infinite !important;
+  will-change: transform;
+}
+
+/* Hide mobile scrollbar cleanly on panoramic City Map swipe track */
+.fantasy-map-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.fantasy-map-scroll::-webkit-scrollbar {
+  display: none;
+}

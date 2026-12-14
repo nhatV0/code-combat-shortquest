@@ -520,7 +520,15 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(funct
         drawAuraFrontLayer(ctx, ox + rigSize * 0.5, oy + rigSize * 0.56, rigSize, palette, nowSec);
       }
       if (showShield) {
-        drawNearMissHexShield(ctx, ox + rigSize * 0.5, oy + rigSize * 0.55, rigSize, nowSec, rm);
+        drawNearMissHexShield(
+          ctx,
+          ox + rigSize * 0.515,
+          oy + rigSize * 0.56,
+          rigSize,
+          nowSec,
+          rm,
+          loaded.vfxHeroShield
+        );
       }
     };
 

@@ -574,10 +574,25 @@ export function drawNearMissHexShield(
   cy: number,
   rigSize: number,
   tSec: number,
-  reducedMotion: boolean
+  reducedMotion: boolean,
+  shieldImg?: HTMLImageElement
 ): void {
   ctx.save();
   ctx.translate(cx, cy);
+
+  // Preferred Runtime Asset: Ornate golden-and-sapphire crystalline shield dome (hollow center keeps face crystal clear)
+  if (shieldImg && shieldImg.complete && shieldImg.naturalWidth > 0) {
+    const breath = reducedMotion ? 1.0 : 1.0 + 0.018 * Math.sin(tSec * 3.4);
+    const size = rigSize * 0.96 * breath;
+    const rot = reducedMotion ? 0 : tSec * 0.24;
+    ctx.rotate(rot);
+    ctx.globalAlpha = reducedMotion ? 0.92 : 0.88 + 0.08 * Math.sin(tSec * 5.2);
+    ctx.drawImage(shieldImg, -size / 2, -size / 2, size, size);
+    ctx.restore();
+    return;
+  }
+
+  // Graceful fallback only if shield PNG fails to load
   const r = rigSize * 0.39;
   const pulse = reducedMotion ? 0.85 : 0.72 + 0.2 * Math.sin(tSec * 8);
 
@@ -591,7 +606,6 @@ export function drawNearMissHexShield(
   }
   ctx.closePath();
 
-  // Translucent center keeps visor crystal clear
   const grad = ctx.createRadialGradient(0, 0, r * 0.45, 0, 0, r);
   grad.addColorStop(0, 'rgba(251, 191, 36, 0.03)');
   grad.addColorStop(1, 'rgba(251, 191, 36, 0.22)');

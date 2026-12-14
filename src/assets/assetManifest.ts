@@ -1,7 +1,17 @@
 export const ASSET_BASE_URL = import.meta.env.BASE_URL || './';
-export const ASSET_VERSION = '20261214b';
+export const ASSET_VERSION = '20261214c';
 
 export const ASSETS = {
+  // Fantasy Kingdom Login & City Landing (8 new runtime assets)
+  fantasyLoginBg: 'fantasy/login_portal_bg.webp',
+  fantasyCityBg: 'fantasy/city_map_bg.webp',
+  buildingNoviceTower: 'fantasy/building_novice_tower.png',
+  buildingShortQuestCitadel: 'fantasy/building_shortquest_citadel.png',
+  fantasyPortalGlow: 'fantasy/vfx_portal_glow.png',
+  fantasyCloud: 'fantasy/prop_floating_cloud.png',
+  vfxDungeonPortalBlue: 'fantasy/vfx_dungeon_portal_blue.png',
+  vfxHeroShield: 'vfx/vfx_hero_shield.png',
+  // Preserved v2.0.0 Arena, Rig & UI assets (29 runtime assets)
   arenaStripBg: 'bg/arena_strip_bg.webp',
   towerMapBg: 'bg/tower_map_bg.webp',
   outputGateBase: 'props/output_gate_base.png',
