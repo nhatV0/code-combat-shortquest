@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
-import type { LoadedAssetMap } from '../assets/assetManifest';
+import type { AssetKey, LoadedAssetMap } from '../assets/assetManifest';
 import {
   BLINK_SPEC,
   BOT_RIG_SPEC,
@@ -56,6 +56,7 @@ interface ArenaCanvasProps {
   nearMissShieldActive: boolean;
   telegraphActive: boolean;
   gateHighlight: 'neutral' | 'player' | 'bot' | 'slow';
+  bgAssetKey?: AssetKey;
 }
 
 interface ActiveRace {
@@ -77,6 +78,7 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(funct
     nearMissShieldActive,
     telegraphActive,
     gateHighlight,
+    bgAssetKey = 'arenaStripBg',
   },
   ref
 ) {
@@ -93,6 +95,7 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(funct
     nearMissShieldActive,
     telegraphActive,
     gateHighlight,
+    bgAssetKey,
   });
   propsRef.current = {
     assets,
@@ -102,6 +105,7 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(funct
     nearMissShieldActive,
     telegraphActive,
     gateHighlight,
+    bgAssetKey,
   };
 
   // Blink scheduler state (2.5-6.0s random, 15% double blink 250ms apart, 140ms duration)
@@ -642,7 +646,8 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(funct
       ctx.translate(actRef.current.shakeX, actRef.current.shakeY);
 
       // 1. Clean Background WebP (cover-fit centered)
-      const bg = loaded.arenaStripBg;
+      const bgKey = propsRef.current.bgAssetKey;
+      const bg = loaded[bgKey] ?? loaded.arenaStripBg;
       if (bg) {
         const bgAspect = bg.width / bg.height;
         const canAspect = g.W / g.H;
@@ -658,6 +663,10 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(funct
           dx = (g.W - dw) / 2;
         }
         ctx.drawImage(bg, dx, dy, dw, dh);
+        if (bgKey === 'towerChamberBg') {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+          ctx.fillRect(0, 0, g.W, g.H);
+        }
       } else {
         ctx.fillStyle = '#0B0F17';
         ctx.fillRect(0, 0, g.W, g.H);

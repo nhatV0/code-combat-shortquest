@@ -41,13 +41,18 @@ export class WorkerCodeRunnerAdapter implements CodeRunnerAdapter {
     fallbackSync: () => T,
     timeoutFallback: () => T
   ): Promise<T> {
-    const worker = this.ensureWorker();
+    let worker: Worker | null = null;
+    try {
+      worker = this.ensureWorker();
+    } catch {
+      return Promise.resolve(fallbackSync());
+    }
     if (!worker) {
       return Promise.resolve(fallbackSync());
     }
 
     const id = ++this.reqId;
-    return new Promise<T>((resolve, reject) => {
+    return new Promise<T>((resolve) => {
       const timeout = window.setTimeout(() => {
         this.dispose();
         resolve(timeoutFallback());
@@ -56,24 +61,37 @@ export class WorkerCodeRunnerAdapter implements CodeRunnerAdapter {
       const onMessage = (e: MessageEvent<WorkerOutbound>) => {
         if (e.data.id !== id) return;
         cleanup();
-        if (e.data.error) reject(new Error(e.data.error));
-        else if (e.data.result !== undefined) resolve(e.data.result as T);
+        if (e.data.error) {
+          // Graceful sync fallback prevents frozen Mob/Lab screens if worker errors
+          resolve(fallbackSync());
+        } else if (e.data.result !== undefined) {
+          resolve(e.data.result as T);
+        } else {
+          resolve(fallbackSync());
+        }
       };
 
-      const onError = (err: ErrorEvent) => {
+      const onError = () => {
         cleanup();
-        reject(new Error(err.message || 'Lỗi Web Worker'));
+        this.dispose();
+        resolve(fallbackSync());
       };
 
       const cleanup = () => {
         window.clearTimeout(timeout);
-        worker.removeEventListener('message', onMessage);
-        worker.removeEventListener('error', onError);
+        worker?.removeEventListener('message', onMessage);
+        worker?.removeEventListener('error', onError);
       };
 
       worker.addEventListener('message', onMessage);
       worker.addEventListener('error', onError);
-      worker.postMessage({ id, kind, payload } as WorkerInbound);
+      try {
+        worker.postMessage({ id, kind, payload } as WorkerInbound);
+      } catch {
+        cleanup();
+        this.dispose();
+        resolve(fallbackSync());
+      }
     });
   }
 

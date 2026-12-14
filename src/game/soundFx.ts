@@ -136,6 +136,30 @@ class CyberSoundEngine {
     this.tone(460, 390, 0.12, 'triangle', 0.04, 0.06);
   }
 
+  playBlockSnap(): void {
+    this.tone(480, 660, 0.06, 'triangle', 0.05, 0);
+  }
+
+  playStepTick(): void {
+    this.tone(540, 620, 0.045, 'sine', 0.03, 0);
+  }
+
+  playStarEarned(): void {
+    this.tone(659.25, 880, 0.11, 'triangle', 0.065, 0);
+    this.tone(880, 1174.66, 0.14, 'sine', 0.065, 0.07);
+  }
+
+  playRelicDrop(): void {
+    this.tone(587.33, 440, 0.09, 'triangle', 0.055, 0);
+    this.tone(783.99, 659.25, 0.11, 'sine', 0.05, 0.08);
+  }
+
+  playRelicCollect(): void {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+      this.tone(f, f * 1.03, 0.14, 'sine', 0.065, idx * 0.045);
+    });
+  }
+
   dispose(): void {
     if (this.ctx) {
       this.ctx.close().catch(() => {});

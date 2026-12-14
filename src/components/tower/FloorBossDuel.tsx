@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { assetUrl, type LoadedAssetMap } from '../../assets/assetManifest';
+import { TOWER_RELICS, type TowerRelicSpec } from '../../data/tower/relics';
+import type { FloorV4ActionSpec } from '../../data/tower/towerV4Data';
 import type { TowerFloorSpec } from '../../data/tower/types';
 import type { WorkerCodeRunnerAdapter } from '../../engine/codeRunnerAdapter';
 import { generateTowerRandomTest, type TowerRandomTestPacket } from '../../engine/towerTestGenerator';
-import type { DuelEvaluationResult } from '../../engine/validator';
+import { evaluateTowerBossDuel, type DuelEvaluationResult } from '../../engine/validator';
 import { soundFx } from '../../game/soundFx';
 import { ArenaCanvas, type ArenaCanvasHandle } from '../ArenaCanvas';
 import { CodeEditor } from '../CodeEditor';
-import { BOSS_TUTORIAL_STEPS, OnboardingSpotlight } from './OnboardingSpotlight';
+import { FloorLootLayer } from './FloorLootLayer';
+import { GlossaryCodeLine } from './GlossaryCodeLine';
+import { GuidedPointerOverlay } from './GuidedPointerOverlay';
 
 type BossFsm =
-  | 'TUTORIAL_BOSS'
   | 'ROUND_INTRO'
   | 'CODING_ACTIVE'
   | 'CODE_VALIDATE'
@@ -27,14 +30,20 @@ type BossFsm =
 
 interface FloorBossDuelProps {
   floor: TowerFloorSpec;
+  v4Spec: FloorV4ActionSpec;
+  bossRelic: TowerRelicSpec;
   assets: LoadedAssetMap;
   runner: WorkerCodeRunnerAdapter | null;
   muted: boolean;
   reducedMotion: boolean;
+  collectedRelicCount: number;
   showFirstTimeTutorial: boolean;
   onTutorialComplete: () => void;
+  onCollectRelic: (relic: TowerRelicSpec) => void;
+  onOpenBag: () => void;
+  onSwitchStage: (stage: 1 | 2 | 3) => void;
   onToggleMute: () => void;
-  onBossVictory: (bestSteps: number) => void;
+  onBossVictory: (bestSteps: number, stars: number) => void;
   onBackMap: () => void;
 }
 
@@ -42,12 +51,18 @@ const MAX_PLAYER_HP = 100;
 
 export function FloorBossDuel({
   floor,
+  v4Spec,
+  bossRelic,
   assets,
   runner,
   muted,
   reducedMotion,
+  collectedRelicCount,
   showFirstTimeTutorial,
   onTutorialComplete,
+  onCollectRelic,
+  onOpenBag,
+  onSwitchStage,
   onToggleMute,
   onBossVictory,
   onBackMap,
@@ -63,8 +78,7 @@ export function FloorBossDuel({
   const runTokenRef = useRef(0);
   const timeoutFiredRef = useRef(false);
 
-  const [fsm, setFsm] = useState<BossFsm>(showFirstTimeTutorial ? 'TUTORIAL_BOSS' : 'ROUND_INTRO');
-  const [tutStep, setTutStep] = useState(0);
+  const [fsm, setFsm] = useState<BossFsm>('ROUND_INTRO');
   const [tutOpen, setTutOpen] = useState(showFirstTimeTutorial);
 
   const [roundNum, setRoundNum] = useState(1);
@@ -74,6 +88,8 @@ export function FloorBossDuel({
   const [maxCombo, setMaxCombo] = useState(0);
   const [lossStreak, setLossStreak] = useState(0);
   const [bestSteps, setBestSteps] = useState<number | null>(null);
+  const [victoryStars, setVictoryStars] = useState(3);
+  const [droppedRelics, setDroppedRelics] = useState<TowerRelicSpec[]>([]);
 
   const [code, setCode] = useState(boss.starterCode);
   const [timeLeft, setTimeLeft] = useState(roundSec);
@@ -81,7 +97,10 @@ export function FloorBossDuel({
   const [hintRevealed, setHintRevealed] = useState(false);
   const [hintAvailable, setHintAvailable] = useState(false);
   const [activeTest, setActiveTest] = useState<TowerRandomTestPacket | null>(null);
-  const [feedback, setFeedback] = useState<{ tone: 'win' | 'slow' | 'nearmiss' | 'fail'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{
+    tone: 'win' | 'slow' | 'nearmiss' | 'fail';
+    text: string;
+  } | null>(null);
   const [gateHighlight, setGateHighlight] = useState<'neutral' | 'player' | 'bot' | 'slow'>('neutral');
   const [cooldownActive, setCooldownActive] = useState(false);
   const [focusTrigger, setFocusTrigger] = useState(0);
@@ -142,26 +161,25 @@ export function FloorBossDuel({
     setMaxCombo(0);
     setLossStreak(0);
     setBestSteps(null);
+    setVictoryStars(3);
+    setDroppedRelics([]);
     startRound(1, false, false);
   }, [maxBossHp, startRound]);
 
-  // Boot duel or pause cleanly for Floor 1 Boss Onboarding Spotlight
+  // Boot duel cleanly on floor switch
   useEffect(() => {
-    if (showFirstTimeTutorial) {
-      setTutOpen(true);
-      setTutStep(0);
-      setFsm('TUTORIAL_BOSS');
-      arenaRef.current?.resetVisuals();
-      arenaRef.current?.setPoses('focus', 'idle');
-    } else {
-      startFreshDuel();
-    }
+    setTutOpen(showFirstTimeTutorial);
+    startFreshDuel();
     return () => clearAllTimers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [floor.floor]);
 
   const applyRoundResolution = useCallback(
-    (outcome: 'WIN' | 'VALID_SLOW' | 'FAIL', evalRes: DuelEvaluationResult | null, customReason?: string) => {
+    (
+      outcome: 'WIN' | 'VALID_SLOW' | 'FAIL',
+      evalRes: DuelEvaluationResult | null,
+      customReason?: string
+    ) => {
       let nextPlayerHp = playerHp;
       let nextBotHp = botHp;
       let nextCombo = combo;
@@ -176,7 +194,6 @@ export function FloorBossDuel({
         nextBestSteps =
           nextBestSteps === null ? evalRes.playerSteps : Math.min(nextBestSteps, evalRes.playerSteps);
 
-        // Locked plan-game damage: 35 base + 10 Combo>=2 + 5 Luck Upset
         const dmg = 35 + (nextCombo >= 2 ? 10 : 0) + (evalRes.isLuckUpset ? 5 : 0);
         nextBotHp = Math.max(0, botHp - dmg);
 
@@ -234,8 +251,12 @@ export function FloorBossDuel({
       scheduleTimer(() => {
         if (token !== runTokenRef.current) return;
         if (nextBotHp <= 0) {
+          const stars = nextPlayerHp >= 85 ? 3 : nextPlayerHp >= 50 ? 2 : 1;
+          setVictoryStars(stars);
           arenaRef.current?.setPoses('victory', 'crash');
           soundFx.playVictory();
+          soundFx.playStarEarned();
+          setDroppedRelics([bossRelic]);
           setFsm('BOSS_VICTORY');
           return;
         }
@@ -248,10 +269,10 @@ export function FloorBossDuel({
         setFsm('ROUND_TRANSITION');
       }, reducedMotion ? 180 : 620);
     },
-    [bestSteps, botHp, combo, lossStreak, maxCombo, playerHp, reducedMotion, scheduleTimer]
+    [bestSteps, bossRelic, botHp, combo, lossStreak, maxCombo, playerHp, reducedMotion, scheduleTimer]
   );
 
-  // Pure 1-second timer (paused automatically while tutOpen or fsm !== 'CODING_ACTIVE'!)
+  // Pure 1-second timer (paused while Guided Pointer tutOpen is showing!)
   useEffect(() => {
     if (fsm !== 'CODING_ACTIVE' || tutOpen) return;
     const interval = window.setInterval(() => {
@@ -278,10 +299,37 @@ export function FloorBossDuel({
     }
   }, [applyRoundResolution, fsm, roundSec, timeLeft, tutOpen]);
 
+  const handleTutorialDismiss = useCallback(() => {
+    setTutOpen(false);
+    onTutorialComplete();
+  }, [onTutorialComplete]);
+
+  const handleInsertQuickKey = (snippet: string) => {
+    if (fsm !== 'CODING_ACTIVE' && fsm !== 'NEAR_MISS_SHIELD') return;
+    soundFx.playBlockSnap();
+    setCode((prev) => {
+      const needsNewline =
+        snippet.startsWith('def ') ||
+        snippet.startsWith('for ') ||
+        snippet.startsWith('while ') ||
+        snippet.startsWith('if ') ||
+        snippet.startsWith('elif ') ||
+        snippet.startsWith('else:');
+      if (!prev.trim()) return snippet;
+      if (needsNewline && !prev.endsWith('\n')) return `${prev}\n${snippet}`;
+      return `${prev}${snippet}`;
+    });
+    setFocusTrigger((n) => n + 1);
+  };
+
   const handleRunDuel = useCallback(async () => {
-    if (fsm !== 'CODING_ACTIVE' || cooldownActive || tutOpen) return;
+    if (fsm !== 'CODING_ACTIVE' || cooldownActive) return;
+    if (tutOpen) {
+      handleTutorialDismiss();
+    }
+
     const now = performance.now();
-    if (now - lastSubmitMsRef.current < 1000) return;
+    if (now - lastSubmitMsRef.current < 900) return;
     lastSubmitMsRef.current = now;
 
     if (!code.trim()) {
@@ -303,23 +351,26 @@ export function FloorBossDuel({
     const botSimulatedSubmitMs = (lossStreak >= 2 ? 36000 : 24000) - floor.stageGroup * 2000;
     const playerElapsedMs = Math.max(500, now - roundStartMsRef.current);
 
+    const req = {
+      boss,
+      playerCode: code,
+      randomTest,
+      shieldAvailable,
+      playerElapsedMs,
+      botSimulatedSubmitMs,
+    };
+
     try {
-      if (!runner) return;
-      const result = await runner.evaluateTowerBoss({
-        boss,
-        playerCode: code,
-        randomTest,
-        shieldAvailable,
-        playerElapsedMs,
-        botSimulatedSubmitMs,
-      });
+      const result = runner
+        ? await runner.evaluateTowerBoss(req)
+        : evaluateTowerBossDuel(req);
 
       if (token !== runTokenRef.current) return;
 
       if (result.tier === 'TIER3_NEAR_MISS') {
         setShieldAvailable(false);
         setFsm('NEAR_MISS_SHIELD');
-        setFeedback({ tone: 'nearmiss', text: `Khiên: ${result.reasonShort}` });
+        setFeedback({ tone: 'nearmiss', text: `Khiên Pha Lê: ${result.reasonShort}` });
         soundFx.playNearMiss();
         arenaRef.current?.triggerNearMissFx();
 
@@ -345,7 +396,12 @@ export function FloorBossDuel({
         botSteps: result.botSteps,
         playerTrace: result.playerTrace,
         botTrace: result.botTrace,
-        winner: result.tier === 'TIER1_WIN' ? 'player' : result.tier === 'TIER2_VALID_SLOW' ? 'bot' : 'crash',
+        winner:
+          result.tier === 'TIER1_WIN'
+            ? 'player'
+            : result.tier === 'TIER2_VALID_SLOW'
+            ? 'bot'
+            : 'crash',
         isLuckUpset: result.isLuckUpset,
         comboActive: combo + 1 >= 2,
         isBossStage: true,
@@ -361,7 +417,7 @@ export function FloorBossDuel({
       });
     } catch {
       if (token !== runTokenRef.current) return;
-      setFeedback({ tone: 'fail', text: 'Lỗi hệ thống chạy mã' });
+      setFeedback({ tone: 'fail', text: 'Lỗi hệ thống chạy mã — thử bấm ĐUA lại!' });
       setFsm('CODING_ACTIVE');
     }
   }, [
@@ -373,6 +429,7 @@ export function FloorBossDuel({
     floor.floor,
     floor.stageGroup,
     fsm,
+    handleTutorialDismiss,
     lossStreak,
     roundNum,
     runner,
@@ -383,7 +440,6 @@ export function FloorBossDuel({
 
   const handleNextRound = useCallback(() => {
     if (fsm !== 'ROUND_TRANSITION') return;
-    // Keep student's working code so they can optimize/attack the next Random Test quickly (<3s loop)!
     startRound(roundNum + 1, lossStreak >= 1, true);
   }, [fsm, lossStreak, roundNum, startRound]);
 
@@ -399,66 +455,56 @@ export function FloorBossDuel({
     return () => window.removeEventListener('keydown', onKey);
   }, [fsm, handleNextRound]);
 
-  const handleTutorialFinish = () => {
-    setTutOpen(false);
-    onTutorialComplete();
-    if (fsm === 'TUTORIAL_BOSS') {
-      startFreshDuel();
-    }
-  };
-
-  const handleTutorialNext = () => {
-    if (tutStep < BOSS_TUTORIAL_STEPS.length - 1) {
-      setTutStep((s) => s + 1);
-    } else {
-      handleTutorialFinish();
-    }
-  };
-
-  const isInputEditable = (fsm === 'CODING_ACTIVE' || fsm === 'NEAR_MISS_SHIELD') && !tutOpen;
+  const isInputEditable = fsm === 'CODING_ACTIVE' || fsm === 'NEAR_MISS_SHIELD';
   const showTelegraph = fsm === 'CODING_ACTIVE' && !tutOpen && timeLeft <= 15;
   const timePct = Math.max(0, Math.min(100, (timeLeft / roundSec) * 100));
 
   return (
-    <div className="relative flex h-[100dvh] min-h-[100dvh] w-full flex-col overflow-hidden overflow-x-clip bg-[#0B0F17] text-[#F1F5F9]">
-      {/* BAND 1: TOP ARENA STRIP (~28% height, Boss Crown active!) */}
-      <section className="relative h-[28%] min-h-[172px] max-h-[245px] w-full shrink-0 border-b border-[#263248]">
+    <div className="relative flex h-[100dvh] min-h-[100dvh] w-full flex-col overflow-hidden overflow-x-clip bg-[#141A29] text-[#FFF8E7]">
+      {/* BAND 1: FANTASY SANCTUM ARENA STRIP + SCATTERED FLOOR LOOT LAYER */}
+      <section className="relative h-[28%] min-h-[176px] max-h-[245px] w-full shrink-0 border-b-2 border-[#C88F2B]">
         <ArenaCanvas
           ref={arenaRef}
           assets={assets}
+          bgAssetKey="towerChamberBg"
           reducedMotion={reducedMotion}
-          playerAuraActive={combo >= 2}
+          playerAuraActive={combo >= 2 || fsm === 'BOSS_VICTORY'}
           botBossActive={true}
           nearMissShieldActive={fsm === 'NEAR_MISS_SHIELD'}
           telegraphActive={showTelegraph}
           gateHighlight={gateHighlight}
         />
 
+        {/* Scattered Boss Relic drops on the arena stone floor (always clickable even on Victory!) */}
+        <FloorLootLayer
+          drops={droppedRelics}
+          reducedMotion={reducedMotion}
+          onCollect={onCollectRelic}
+        />
+
         {/* HUD Row */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-1 px-2 pt-2.5 sm:px-4 sm:pt-3">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-1 px-2 pt-2.5 sm:px-4 sm:pt-3">
           {/* Player HP + Back */}
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onBackMap}
-              className="pointer-events-auto min-h-[44px] cursor-pointer rounded-lg border border-[#263248] bg-[#0B0F17]/90 px-3 font-code text-xs text-[#94A3B8] hover:text-[#F1F5F9]"
+              className="pointer-events-auto min-h-[44px] cursor-pointer rounded-xl border-2 border-[#C88F2B]/80 bg-[#1E2538]/92 px-3 font-code text-xs font-bold text-[#FFF8E7] hover:border-[#F7C95C] hover:text-[#F7C95C]"
             >
-              ← Map
+              ← Bản đồ
             </button>
-            <img src={assetUrl('iconHp')} alt="HP" className="hidden h-6 w-5.5 object-contain sm:block" />
-            <div className="flex flex-col gap-1">
-              <div className="h-2 w-16 overflow-hidden rounded-full bg-[#1C2536] ring-1 ring-[#263248] sm:w-24 md:w-28">
+            <div className="rounded-xl border border-[#334155] bg-[#1E2538]/90 px-2.5 py-1.5">
+              <div className="h-2 w-16 overflow-hidden rounded-full bg-[#0F172A] sm:w-24">
                 <motion.div
                   className="h-full w-full origin-left rounded-full bg-[#22D3EE]"
                   animate={{ scaleX: playerHp / MAX_PLAYER_HP }}
                   transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 28 }}
                 />
               </div>
-              <div className="flex items-center gap-1.5 font-code text-[11px] text-[#94A3B8]">
-                <span className="text-[#F1F5F9]">{playerHp}</span>
+              <div className="mt-0.5 flex items-center gap-1.5 font-code text-[10px] font-bold">
+                <span className="text-[#38BDF8]">HP {playerHp}</span>
                 {combo >= 2 && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#34D399]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#34D399]">
-                    <img src={assetUrl('iconCombo')} alt="Combo" className="h-3.5 w-3 object-contain" />
+                  <span className="inline-flex items-center gap-0.5 rounded-full bg-[#147249]/80 px-1.5 py-0.5 text-[10px] text-[#34D399]">
                     x{combo}
                   </span>
                 )}
@@ -466,26 +512,40 @@ export function FloorBossDuel({
             </div>
           </div>
 
-          {/* Center Floor Boss Label + Timer + Random Test Dice */}
+          {/* Center Floor Boss Label + Timer + Stage Switcher */}
           <div className="flex flex-col items-center gap-1">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 font-code text-xs font-bold text-[#F43F5E]">
+            <div className="flex items-center gap-2 rounded-xl border border-[#C88F2B]/70 bg-[#1E2538]/92 px-2.5 py-1">
+              <button
+                type="button"
+                onClick={() => onSwitchStage(1)}
+                className="pointer-events-auto hidden min-h-[44px] cursor-pointer items-center px-2 font-code text-[11px] font-bold text-[#D6CBB8] hover:text-[#FFF8E7] md:inline-flex"
+              >
+                1.Khối
+              </button>
+              <button
+                type="button"
+                onClick={() => onSwitchStage(2)}
+                className="pointer-events-auto hidden min-h-[44px] cursor-pointer items-center px-2 font-code text-[11px] font-bold text-[#D6CBB8] hover:text-[#FFF8E7] md:inline-flex"
+              >
+                2.Quái
+              </button>
+              <span className="inline-flex items-center gap-1 font-code text-xs font-extrabold text-[#F7C95C]">
                 <img src={assetUrl('iconBoss')} alt="" className="h-4 w-3.5 object-contain" />
                 T{floor.floor} · {boss.bossName}
               </span>
               <span
-                className={`font-code text-xs font-semibold tabular-nums ${
-                  showTelegraph ? 'text-[#FB7185]' : 'text-[#94A3B8]'
+                className={`font-code text-xs font-black tabular-nums ${
+                  showTelegraph ? 'text-[#FB7185]' : 'text-[#FFF8E7]'
                 }`}
               >
                 {timeLeft}s
               </span>
             </div>
 
-            <div className="h-1 w-24 overflow-hidden rounded-full bg-[#1C2536] sm:w-36 md:w-44">
+            <div className="h-1.5 w-28 overflow-hidden rounded-full bg-[#1E2538] sm:w-40">
               <div
                 className={`h-full w-full origin-left transition-transform duration-300 ${
-                  showTelegraph ? 'bg-[#FB7185]' : 'bg-[#22D3EE]'
+                  showTelegraph ? 'bg-[#FB7185]' : 'bg-[#F4B942]'
                 }`}
                 style={{ transform: `scaleX(${timePct / 100})` }}
               />
@@ -497,47 +557,51 @@ export function FloorBossDuel({
                   initial={reducedMotion ? false : { opacity: 0, y: -4 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#263248] bg-[#0B0F17]/90 px-2.5 py-0.5 font-code text-[11px] text-[#F1F5F9]"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#C88F2B]/80 bg-[#1E2538]/94 px-2.5 py-0.5 font-code text-[11px] font-bold text-[#F7C95C]"
                 >
-                  <img src={assetUrl('iconDice')} alt="Test ngẫu nhiên" className="h-4 w-3.5 object-contain" />
+                  <img src={assetUrl('iconDice')} alt="" className="h-4 w-3.5 object-contain" />
                   <span>{activeTest.badgeLabel}</span>
                 </motion.div>
               )}
             </AnimatePresence>
           </div>
 
-          {/* Boss HP + Controls */}
-          <div className="flex items-center gap-1 sm:gap-2">
-            <div className="flex flex-col items-end gap-1">
-              <div className="h-2 w-16 overflow-hidden rounded-full bg-[#1C2536] ring-1 ring-[#263248] sm:w-24 md:w-28">
+          {/* Boss HP + Bag + Controls */}
+          <div className="flex items-center gap-1.5">
+            <div className="rounded-xl border border-[#334155] bg-[#1E2538]/90 px-2.5 py-1.5 text-right">
+              <div className="h-2 w-16 overflow-hidden rounded-full bg-[#0F172A] sm:w-24">
                 <motion.div
                   className="h-full w-full origin-right rounded-full bg-[#F43F5E]"
                   animate={{ scaleX: botHp / maxBossHp }}
                   transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 28 }}
                 />
               </div>
-              <div className="flex items-center gap-1.5 font-code text-[11px] text-[#94A3B8]">
-                <span className="font-semibold text-[#F43F5E]">BOSS</span>
-                <span className="text-[#F1F5F9]">{botHp}</span>
+              <div className="mt-0.5 font-code text-[10px] font-bold text-[#FDA4AF]">
+                BOSS {botHp}
               </div>
             </div>
 
             <div className="pointer-events-auto flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => {
-                  setTutStep(0);
-                  setTutOpen(true);
-                }}
-                title="Xem hướng dẫn đấu Boss"
-                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-transparent font-code text-xs font-bold text-[#94A3B8] hover:border-[#263248] hover:bg-[#131A26] hover:text-[#22D3EE]"
+                onClick={onOpenBag}
+                title="Mở Túi Đồ Cổ Ngữ"
+                className="flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border-2 border-[#C88F2B] bg-[#1E2538]/95 px-2.5 font-code text-xs font-bold text-[#F7C95C] hover:border-[#F7C95C]"
               >
-                ?
+                <img
+                  src={assetUrl('relicPrismChest')}
+                  alt="Túi Cổ Ngữ"
+                  draggable={false}
+                  className="h-5 w-5 object-contain"
+                />
+                <span className="hidden sm:inline">
+                  {collectedRelicCount}/{TOWER_RELICS.length}
+                </span>
               </button>
               <button
                 type="button"
                 onClick={onToggleMute}
-                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-transparent font-code text-xs font-bold text-[#94A3B8] hover:border-[#263248] hover:bg-[#131A26] hover:text-[#F1F5F9]"
+                className="hidden h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-[#334155] bg-[#1E2538]/92 font-code text-xs font-bold text-[#D6CBB8] hover:border-[#C88F2B] hover:text-[#FFF8E7] sm:flex"
               >
                 {muted ? 'OFF' : 'SFX'}
               </button>
@@ -545,7 +609,7 @@ export function FloorBossDuel({
                 type="button"
                 onClick={startFreshDuel}
                 title="Đấu lại Boss từ đầu"
-                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-transparent font-code text-sm font-bold text-[#94A3B8] hover:border-[#263248] hover:bg-[#131A26] hover:text-[#F1F5F9]"
+                className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-[#334155] bg-[#1E2538]/92 font-code text-sm font-bold text-[#D6CBB8] hover:border-[#C88F2B] hover:text-[#FFF8E7]"
               >
                 ↺
               </button>
@@ -554,144 +618,33 @@ export function FloorBossDuel({
         </div>
       </section>
 
-      {/* BAND 2: COMPACT BOSS SPEC STRIP */}
-      <section className="mx-auto flex w-full max-w-5xl shrink-0 flex-col gap-1.5 px-4 py-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="font-code text-xs font-semibold text-[#22D3EE] sm:text-sm">
-            {boss.fnSignature}
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {boss.examples.map((ex, idx) => (
-              <div
-                key={idx}
-                className="rounded-lg border border-[#263248] bg-[#131A26] px-2.5 py-1 font-code text-[11px] text-[#F1F5F9]"
-              >
-                <span className="text-[#94A3B8]">{ex.inputLabel}</span>
-                <span className="mx-1 text-[#22D3EE]">→</span>
-                <span className="font-semibold text-[#F1F5F9]">{ex.outputLabel}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-        <p className="text-xs text-[#94A3B8]">{boss.promptShort}</p>
-      </section>
-
-      {/* BAND 3: CODE EDITOR + SINGLE PRIMARY ACTION */}
-      <main className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 pb-4">
-        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-[#263248] bg-[#131A26]">
-          <div className="absolute top-2 right-2 z-10 flex items-center gap-1.5">
-            <div
-              title={shieldAvailable ? 'Khiên Gần Đúng: Sẵn sàng' : 'Khiên Gần Đúng: Đã dùng'}
-              className={`flex h-11 w-11 items-center justify-center rounded-lg border transition ${
-                shieldAvailable
-                  ? 'border-[#FBBF24]/30 bg-[#1C2536]/80 opacity-100'
-                  : 'border-transparent bg-transparent opacity-25'
-              }`}
-            >
-              <img src={assetUrl('iconShield')} alt="Khiên" className="h-6 w-5.5 object-contain" />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setHintRevealed((v) => !v)}
-              disabled={!hintAvailable && !hintRevealed}
-              title={hintAvailable ? 'Xem 1 dòng gợi ý tối ưu' : `Mở sau ${Math.floor(roundSec / 2)}s`}
-              className={`flex h-11 w-11 items-center justify-center rounded-lg border transition ${
-                hintAvailable || hintRevealed
-                  ? 'cursor-pointer border-[#FBBF24]/40 bg-[#1C2536] hover:border-[#FBBF24]'
-                  : 'cursor-not-allowed border-transparent bg-transparent opacity-25'
-              }`}
-            >
-              <img src={assetUrl('iconHint')} alt="Gợi ý" className="h-6 w-5.5 object-contain" />
-            </button>
-          </div>
-
-          <AnimatePresence>
-            {hintRevealed && (
-              <motion.div
-                initial={reducedMotion ? false : { opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                className="border-b border-[#FBBF24]/30 bg-[#FBBF24]/8 px-3.5 py-2 pr-28 font-code text-xs text-[#FDE68A]"
-              >
-                {boss.hintLine}
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <div className="min-h-0 flex-1">
-            <CodeEditor
-              value={code}
-              onChange={setCode}
-              onSubmitShortcut={handleRunDuel}
-              disabled={!isInputEditable}
-              focusTrigger={focusTrigger}
-            />
-          </div>
-
-          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#263248] bg-[#0F1520] px-3 py-2">
-            <div className="min-w-0 flex-1">
-              {feedback ? (
-                <div
-                  className={`inline-flex max-w-full items-center gap-2 truncate rounded-md border px-2.5 py-1 font-code text-xs font-medium ${
-                    feedback.tone === 'win'
-                      ? 'border-[#34D399]/40 bg-[#34D399]/12 text-[#34D399]'
-                      : feedback.tone === 'slow'
-                      ? 'border-[#60A5FA]/40 bg-[#60A5FA]/12 text-[#60A5FA]'
-                      : feedback.tone === 'nearmiss'
-                      ? 'border-[#FBBF24]/40 bg-[#FBBF24]/12 text-[#FBBF24]'
-                      : 'border-[#EF4444]/40 bg-[#EF4444]/12 text-[#FB7185]'
-                  }`}
-                >
-                  <span className="truncate">{feedback.text}</span>
-                </div>
+      {/* LOWER WORKSPACE: Either Boss Victory/Defeat Panel OR Compact Prompt + Code Editor */}
+      {fsm === 'BOSS_VICTORY' || fsm === 'BOSS_DEFEAT' ? (
+        <main className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col items-center justify-center p-4">
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex w-full max-w-xl flex-col items-center gap-4 rounded-2xl border-[3px] border-[#C88F2B] bg-[#FFF8E7] p-5 text-center text-[#2B1B10] shadow-[0_18px_46px_rgba(0,0,0,0.55)]"
+          >
+            <div className="flex items-center gap-2">
+              {fsm === 'BOSS_VICTORY' ? (
+                [1, 2, 3].map((n) => (
+                  <img
+                    key={n}
+                    src={assetUrl(n <= victoryStars ? 'iconStarFilled' : 'iconStarEmpty')}
+                    alt=""
+                    draggable={false}
+                    className="h-10 w-10 object-contain"
+                  />
+                ))
               ) : (
-                <span className="font-code text-[11px] text-[#8294AC]">
-                  Hiệp {roundNum} · Bot: {boss.botStrategyTag} · Ctrl+Enter
-                </span>
+                <img src={assetUrl('iconBoss')} alt="" className="h-12 w-12 object-contain" />
               )}
             </div>
 
-            {fsm === 'ROUND_TRANSITION' ? (
-              <button
-                type="button"
-                onClick={handleNextRound}
-                className="h-11 min-w-[136px] cursor-pointer rounded-lg bg-[#34D399] px-5 font-code text-xs font-bold tracking-wide text-[#06281E] shadow-[0_0_16px_rgba(52,211,153,0.28)] transition hover:brightness-110 active:scale-[0.97]"
-              >
-                HIỆP TIẾP ↵
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleRunDuel}
-                disabled={fsm !== 'CODING_ACTIVE' || cooldownActive || tutOpen}
-                className="h-11 min-w-[120px] cursor-pointer rounded-lg bg-[#22D3EE] px-5 font-code text-sm font-bold tracking-wide text-[#08202B] shadow-[0_0_16px_rgba(34,211,238,0.28)] transition hover:brightness-110 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                {fsm === 'CODE_VALIDATE' || fsm === 'RACE_PLAYBACK' ? '...' : 'ĐUA'}
-              </button>
-            )}
-          </div>
-        </div>
-      </main>
-
-      {/* Boss Victory / Defeat Overlay */}
-      <AnimatePresence>
-        {(fsm === 'BOSS_VICTORY' || fsm === 'BOSS_DEFEAT') && (
-          <motion.div
-            key="boss-result"
-            initial={reducedMotion ? false : { opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-5 bg-[#0B0F17]/92 p-4 text-center backdrop-blur-xs"
-          >
-            <img
-              src={assetUrl(fsm === 'BOSS_VICTORY' ? (floor.floor === 13 ? 'iconTrophy' : 'iconTower') : 'iconBoss')}
-              alt=""
-              className="h-16 w-14 object-contain"
-            />
             <h2
-              className={`font-code text-2xl font-bold tracking-wider sm:text-3xl ${
-                fsm === 'BOSS_VICTORY' ? 'text-[#34D399]' : 'text-[#FB7185]'
+              className={`font-fantasy text-xl font-bold tracking-wide sm:text-2xl ${
+                fsm === 'BOSS_VICTORY' ? 'text-[#147249]' : 'text-[#B53024]'
               }`}
             >
               {fsm === 'BOSS_VICTORY'
@@ -701,45 +654,62 @@ export function FloorBossDuel({
                 : `${boss.bossName.toUpperCase()} VẪN ĐỨNG VỮNG!`}
             </h2>
 
-            <div className="grid grid-cols-3 gap-3">
-              <div className="flex min-w-[96px] flex-col items-center gap-1 rounded-xl border border-[#263248] bg-[#131A26] px-4 py-3">
-                <img src={assetUrl('iconHp')} alt="HP" className="h-6 w-5.5 object-contain" />
-                <span className="font-code text-base font-bold text-[#F1F5F9]">{playerHp}</span>
+            {fsm === 'BOSS_VICTORY' && (
+              <p className="text-xs font-semibold text-[#5A3E2B]">
+                Bảo Thạch <strong>{bossRelic.name}</strong> vừa rơi trên sàn đấu phía trên — bấm nhặt ngay hoặc chờ tự thu vào Túi Cổ Ngữ!
+              </p>
+            )}
+
+            <div className="grid w-full max-w-sm grid-cols-3 gap-2">
+              <div className="rounded-xl border border-[#C88F2B]/50 bg-[#FFFFFF] px-3 py-2">
+                <div className="font-code text-[10px] font-bold text-[#5A3E2B]">HP CÒN</div>
+                <div className="font-code text-base font-black text-[#135D96]">{playerHp}</div>
               </div>
-              <div className="flex min-w-[96px] flex-col items-center gap-1 rounded-xl border border-[#263248] bg-[#131A26] px-4 py-3">
-                <img src={assetUrl('iconDice')} alt="Bước tốt nhất" className="h-6 w-5.5 object-contain" />
-                <span className="font-code text-base font-bold text-[#22D3EE]">
+              <div className="rounded-xl border border-[#C88F2B]/50 bg-[#FFFFFF] px-3 py-2">
+                <div className="font-code text-[10px] font-bold text-[#5A3E2B]">BƯỚC TỐT</div>
+                <div className="font-code text-base font-black text-[#147249]">
                   {bestSteps ?? '—'}
-                </span>
+                </div>
               </div>
-              <div className="flex min-w-[96px] flex-col items-center gap-1 rounded-xl border border-[#263248] bg-[#131A26] px-4 py-3">
-                <img src={assetUrl('iconCombo')} alt="Combo" className="h-6 w-5.5 object-contain" />
-                <span className="font-code text-base font-bold text-[#34D399]">x{maxCombo}</span>
+              <div className="rounded-xl border border-[#C88F2B]/50 bg-[#FFFFFF] px-3 py-2">
+                <div className="font-code text-[10px] font-bold text-[#5A3E2B]">COMBO</div>
+                <div className="font-code text-base font-black text-[#B53024]">x{maxCombo}</div>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
               {fsm === 'BOSS_VICTORY' ? (
-                <button
-                  type="button"
-                  onClick={() => onBossVictory(bestSteps ?? 10)}
-                  className="h-12 min-w-[200px] cursor-pointer rounded-lg bg-[#34D399] px-6 font-code text-sm font-bold text-[#06281E] shadow-[0_0_20px_rgba(52,211,153,0.3)] transition hover:brightness-110"
-                >
-                  {floor.floor === 13 ? 'NHẬN HUY HIỆU TỐT NGHIỆP →' : `MỞ KHÓA TẦNG ${floor.floor + 1} →`}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onBossVictory(bestSteps ?? 10, victoryStars)}
+                    className="min-h-[48px] min-w-[210px] cursor-pointer rounded-xl border-2 border-[#9A6816] bg-[#F4B942] px-5 font-code text-sm font-black text-[#2B1B10] shadow transition hover:brightness-105"
+                  >
+                    {floor.floor === 13
+                      ? 'NHẬN HUY HIỆU TỐT NGHIỆP →'
+                      : `MỞ KHÓA TẦNG ${floor.floor + 1} →`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={startFreshDuel}
+                    className="min-h-[48px] cursor-pointer rounded-xl border-2 border-[#C88F2B] bg-[#FFFFFF] px-4 font-code text-xs font-bold text-[#2B1B10] hover:bg-[#FEF3C7]"
+                  >
+                    Đấu lại
+                  </button>
+                </>
               ) : (
                 <>
                   <button
                     type="button"
                     onClick={startFreshDuel}
-                    className="h-12 min-w-[150px] cursor-pointer rounded-lg bg-[#22D3EE] px-6 font-code text-sm font-bold text-[#08202B]"
+                    className="min-h-[48px] min-w-[160px] cursor-pointer rounded-xl border-2 border-[#9A6816] bg-[#F4B942] px-5 font-code text-sm font-black text-[#2B1B10]"
                   >
                     ĐẤU LẠI NGAY
                   </button>
                   <button
                     type="button"
                     onClick={onBackMap}
-                    className="h-12 cursor-pointer rounded-lg border border-[#263248] bg-[#131A26] px-5 font-code text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9]"
+                    className="min-h-[48px] cursor-pointer rounded-xl border-2 border-[#C88F2B] bg-[#FFFFFF] px-4 font-code text-xs font-bold text-[#2B1B10]"
                   >
                     Về Bản đồ
                   </button>
@@ -747,18 +717,168 @@ export function FloorBossDuel({
               )}
             </div>
           </motion.div>
-        )}
-      </AnimatePresence>
+        </main>
+      ) : (
+        <>
+          {/* BAND 2: MINIMAL 1-LINE PARCHMENT BOSS SPEC STRIP */}
+          <section className="mx-auto flex w-full max-w-5xl shrink-0 flex-col gap-1.5 px-3 py-2 sm:px-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[#C88F2B] bg-[#FFF8E7] px-3 py-2 text-[#2B1B10]">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-md bg-[#6D28D9] px-2 py-0.5 font-code text-[11px] font-bold text-[#FFFFFF]">
+                    Chặng 3 · Boss
+                  </span>
+                  <GlossaryCodeLine
+                    code={boss.fnSignature}
+                    tone="light"
+                    className="text-xs font-extrabold sm:text-sm"
+                  />
+                </div>
+                <p className="mt-0.5 text-xs font-semibold text-[#5A3E2B]">{boss.promptShort}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {boss.examples.slice(0, 2).map((ex, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-lg border border-[#C88F2B]/60 bg-[#FFFFFF] px-2 py-1 font-code text-[11px] text-[#2B1B10]"
+                  >
+                    <span className="text-[#5A3E2B]">{ex.inputLabel}</span>
+                    <span className="mx-1 font-bold text-[#135D96]">→</span>
+                    <span className="font-bold text-[#147249]">{ex.outputLabel}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
 
-      {/* Floor 1 Mandatory-with-Skip Onboarding Nhịp B (Boss Battle) */}
-      <OnboardingSpotlight
-        open={tutOpen}
-        stepIndex={tutStep}
-        steps={BOSS_TUTORIAL_STEPS}
-        badgeLabel="HƯỚNG DẪN MÀN 1 · ĐẤU BOSS"
-        reducedMotion={reducedMotion}
-        onNext={handleTutorialNext}
-        onSkip={handleTutorialFinish}
+          {/* BAND 3: CODE EDITOR + QUICK KEYS + PRIMARY ACTION */}
+          <main className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-3 pb-3 sm:px-4">
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border-2 border-[#334155] bg-[#0F172A]">
+              {/* Top-Right Shield + Hint Icons */}
+              <div className="absolute top-2 right-2 z-10 flex items-center gap-1.5">
+                <div
+                  title={shieldAvailable ? 'Khiên Pha Lê: Sẵn sàng (đỡ lỗi gần đúng)' : 'Khiên: Đã dùng'}
+                  className={`flex h-11 w-11 items-center justify-center rounded-lg border transition ${
+                    shieldAvailable
+                      ? 'border-[#F7C95C]/50 bg-[#1E2538]/90 opacity-100'
+                      : 'border-transparent bg-transparent opacity-25'
+                  }`}
+                >
+                  <img src={assetUrl('iconShield')} alt="Khiên" className="h-5 w-5 object-contain" />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setHintRevealed((v) => !v)}
+                  disabled={!hintAvailable && !hintRevealed}
+                  title={
+                    hintAvailable ? 'Xem 1 dòng gợi ý tối ưu' : `Mở sau ${Math.floor(roundSec / 2)}s`
+                  }
+                  className={`flex h-11 w-11 items-center justify-center rounded-lg border transition ${
+                    hintAvailable || hintRevealed
+                      ? 'cursor-pointer border-[#F7C95C]/60 bg-[#1E2538] hover:border-[#F7C95C]'
+                      : 'cursor-not-allowed border-transparent bg-transparent opacity-25'
+                  }`}
+                >
+                  <img src={assetUrl('iconHint')} alt="Gợi ý" className="h-5 w-5 object-contain" />
+                </button>
+              </div>
+
+              <AnimatePresence>
+                {hintRevealed && (
+                  <motion.div
+                    initial={reducedMotion ? false : { opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    className="border-b border-[#C88F2B]/50 bg-[#1E2538] px-3.5 py-2 pr-24 font-code text-xs text-[#F7C95C]"
+                  >
+                    Gợi ý: {boss.hintLine}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <div className="min-h-0 flex-1">
+                <CodeEditor
+                  value={code}
+                  onChange={setCode}
+                  onSubmitShortcut={handleRunDuel}
+                  disabled={!isInputEditable}
+                  focusTrigger={focusTrigger}
+                />
+              </div>
+
+              {/* Clickable Quick Keys Bar (reduces syntax typing friction!) */}
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-[#1E293B] bg-[#151D2F] px-3 py-1.5">
+                <span className="font-code text-[10px] font-bold text-[#94A3B8]">PHÍM NHANH:</span>
+                {v4Spec.stage3QuickKeys.map((qk, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    disabled={!isInputEditable}
+                    onClick={() => handleInsertQuickKey(qk)}
+                    className="min-h-[44px] cursor-pointer rounded-lg border border-[#334155] bg-[#1E2538] px-3 font-code text-xs font-bold text-[#38BDF8] transition hover:border-[#F7C95C] hover:text-[#F7C95C] disabled:opacity-40"
+                  >
+                    {qk === '\n' ? '↵ xuống dòng' : qk}
+                  </button>
+                ))}
+              </div>
+
+              {/* Action Bar */}
+              <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#263248] bg-[#1E2538] px-3 py-2">
+                <div className="min-w-0 flex-1">
+                  {feedback ? (
+                    <div
+                      className={`inline-flex max-w-full items-center gap-2 truncate rounded-lg border px-2.5 py-1 font-code text-xs font-semibold ${
+                        feedback.tone === 'win'
+                          ? 'border-[#34D399]/50 bg-[#147249]/25 text-[#34D399]'
+                          : feedback.tone === 'slow'
+                          ? 'border-[#60A5FA]/50 bg-[#135D96]/25 text-[#93C5FD]'
+                          : feedback.tone === 'nearmiss'
+                          ? 'border-[#F7C95C]/50 bg-[#F4B942]/15 text-[#F7C95C]'
+                          : 'border-[#FB7185]/50 bg-[#4C0519]/75 text-[#FECDD3]'
+                      }`}
+                    >
+                      <span className="truncate">{feedback.text}</span>
+                    </div>
+                  ) : (
+                    <span className="font-code text-[11px] text-[#D6CBB8]">
+                      Hiệp {roundNum} · Bot: {boss.botStrategyTag} · Ctrl+Enter
+                    </span>
+                  )}
+                </div>
+
+                {fsm === 'ROUND_TRANSITION' ? (
+                  <button
+                    type="button"
+                    onClick={handleNextRound}
+                    className="min-h-[44px] min-w-[136px] cursor-pointer rounded-xl border-2 border-[#34D399] bg-[#147249] px-5 font-code text-xs font-black tracking-wide text-[#FFFFFF] shadow transition hover:brightness-110"
+                  >
+                    HIỆP TIẾP ↵
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    data-guide-target="boss-run-btn"
+                    onClick={handleRunDuel}
+                    disabled={fsm !== 'CODING_ACTIVE' || cooldownActive}
+                    className="min-h-[44px] min-w-[120px] cursor-pointer rounded-xl border-2 border-[#9A6816] bg-[#F4B942] px-5 font-code text-sm font-black tracking-wide text-[#2B1B10] shadow transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {fsm === 'CODE_VALIDATE' || fsm === 'RACE_PLAYBACK' ? '...' : 'ĐUA'}
+                  </button>
+                )}
+              </div>
+            </div>
+          </main>
+        </>
+      )}
+
+      {/* Hands-on Pointer for Floor 1 Boss (pauses countdown without blocking click!) */}
+      <GuidedPointerOverlay
+        active={tutOpen && fsm === 'CODING_ACTIVE'}
+        targetId="boss-run-btn"
+        label="Chỉnh code rồi bấm ĐUA!"
+        stepText="Đấu Boss"
+        onSkip={handleTutorialDismiss}
       />
     </div>
   );

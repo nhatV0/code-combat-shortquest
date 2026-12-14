@@ -10,12 +10,12 @@ import { DEFAULT_HERO_ID } from './game/fantasyRegistry';
 import {
   createDefaultTowerSave,
   getFloorProgress,
-  loadSaveDataV3,
+  loadSaveDataV4,
   LocalDemoAuthAdapter,
-  persistSaveDataV3,
-  resetSaveDataV3,
+  persistSaveDataV4,
+  resetSaveDataV4,
   type ActiveMatchSave,
-  type CodeCombatSaveV3,
+  type CodeCombatSaveV4,
   type LocalDemoProfile,
   type SaveRecords,
   type TowerProgressSave,
@@ -41,9 +41,9 @@ export function App() {
   const [loadProgress, setLoadProgress] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [assets, setAssets] = useState<LoadedAssetMap>({});
-  const [save, setSave] = useState<CodeCombatSaveV3>(() => loadSaveDataV3());
+  const [save, setSave] = useState<CodeCombatSaveV4>(() => loadSaveDataV4());
 
-  // Boot: preload all 37 Runtime Assets (?v=20261214c) & initialize shared Web Worker
+  // Boot: preload all 45 Runtime Assets (?v=20261214d) & initialize shared Web Worker
   useEffect(() => {
     let active = true;
     soundFx.setMuted(save.muted);
@@ -75,10 +75,10 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const updateSave = useCallback((updater: (prev: CodeCombatSaveV3) => CodeCombatSaveV3) => {
+  const updateSave = useCallback((updater: (prev: CodeCombatSaveV4) => CodeCombatSaveV4) => {
     setSave((prev) => {
       const next = updater(prev);
-      persistSaveDataV3(next);
+      persistSaveDataV4(next);
       return next;
     });
   }, []);
@@ -158,7 +158,7 @@ export function App() {
   }, [updateSave]);
 
   const handleResetEverything = useCallback(() => {
-    const fresh = resetSaveDataV3();
+    const fresh = resetSaveDataV4();
     soundFx.setMuted(fresh.muted);
     setSave(fresh);
   }, []);

@@ -1,32 +1,38 @@
-# Code Combat — Vương Quốc Ma Pháp (`v3.0.0`)
+# Code Combat — Vương Quốc Ma Pháp & Tháp Tân Thủ (`v4.0.0`)
 
-Web Game EdTech luyện lập trình Python cho học sinh lớp 10 (Tin học 10 KNTT, Học kì 2 — Chủ đề 5: Bài 16 → Bài 28) kết hợp Đấu trường **ShortQuest 1v1**, khoác lớp vỏ vào game **thuần Fantasy Vương quốc Ma Pháp tươi sáng kiểu Gunny**: bước qua **Cổng Đăng nhập Vương Quốc** vào **Bản đồ Thành phố 7 vị trí** (2 Thành trì đã mở + 5 Cổng Dungeon xanh xoay sẵn sàng mở rộng cho Thi đấu & Giải đấu về sau), giữ trọn lõi học Python & luật chấm công bằng **3 tầng** bảo vệ tâm lý người học.
+Web Game EdTech luyện lập trình Python cho học sinh lớp 10 (Tin học 10 KNTT, Học kì 2 — Chủ đề 5: Bài 16 → Bài 28) kết hợp Đấu trường **ShortQuest 1v1**, mang giao diện **thuần Fantasy Vương quốc Ma Pháp kiểu Gunny**: từ **Cổng Đăng nhập Vương Quốc** vào **Bản đồ Thành phố 7 địa điểm** (2 Thành trì đã mở + 5 Cổng Dungeon xanh xoay sẵn sàng cho giải đấu), đến **Tháp Tân Thủ 13 tầng phiên bản `v4.0.0`** tối giản chữ, học qua thao tác lắp khối — chạm sửa lỗi — thu thập 26 Cổ Ngữ RPG và rê chuột tra cứu từ khóa tức thì.
 
-## Điểm mới ở phiên bản `v3.0.0`
-- **Màn hình Đăng nhập Cổng Vương Quốc Fantasy (Demo Offline):** Cổng thành 2 tháp tươi sáng với hào quang phép thuật và mây trôi parallax; hỗ trợ nhập nhanh **Biệt danh Hiệp sĩ / Lớp**, chọn lại hồ sơ cục bộ đã lưu trên máy hoặc bấm vào ngay không cần mật khẩu, thiết kế sẵn `AuthAdapter` để nâng cấp đăng nhập tài khoản thật về sau.
-- **Landing Page dạng Bản đồ Thành phố Fantasy kiểu Gunny (`7` địa điểm):**
-  - **2 Thành trì đang mở (vật tĩnh cố định trên bệ đá, không aura dưới chân):** **Tháp Tân Thủ** *(hiển thị tiến độ `X/13 tầng`)* và **Đấu trường ShortQuest** *(hiển thị kỷ lục Thắng & Combo)* — di chuột sáng viền vàng & nổi biển tên, bấm vào mở thẳng 2 chế độ chơi hiện hữu; trên màn di động (`375px`) hỗ trợ vuốt ngang bản đồ kèm thanh lối vào nhanh bên dưới.
-  - **5 Cổng Dungeon màu xanh xoay chưa khai mở (`dungeon_1` → `dungeon_5`):** Đặt trên 5 vùng đất & đảo bay thoáng trên bản đồ tượng trưng cho các thành trì/giải đấu sẽ mở ở các phiên bản sau.
-- **Nâng cấp Khiên Bảo Vệ Nhân Vật (`vfx_hero_shield.png`):** Thay vòng lục giác đơn điệu khi kích hoạt Near-Miss bằng khiên viền vàng chạm khắc & pha lê lam-ngọc, lòng giữa rỗng giữ rõ mặt nhân vật; đồng thời giữ nguyên 100% nhân vật (đăng ký làm lựa chọn nhân vật mặc định #1 trong `HERO_REGISTRY`) và sân đấu hiện có.
-- **Lưu trữ `codecombat_save_v3` tự di trú an toàn:** Tự động di trú 100% tiến trình từ `codecombat_save_v2` và `codecombat_shortquest_save_v1` mà không mất dữ liệu học tập cũ.
+## Điểm mới ở phiên bản `v4.0.0` (Tái thiết kế toàn diện Tháp Tân Thủ)
+- **Bản đồ Leo Tháp 13 Tầng tương tác (`tower_climb_map_bg.webp`):** 13 mốc bệ đá dọc đường núi qua 4 vùng Fantasy tươi sáng, nhân vật di chuyển mượt (GPU `transform`) giữa các tầng chọn, hiển thị sao từng tầng (`0–9 ★`, tối đa `117 ★`), nút mở **Túi Đồ Cổ Ngữ (`0–26`)**, **Chế độ GV** mở khóa nhanh và **Reset** xác nhận 2 bước.
+- **Tối giản chữ — Chơi để hiểu qua 3 Chặng/Tầng (không còn hộp thoại dài chữ):**
+  - **Chặng 1 — Lắp Khối Phép Thuật (0 sát thương):** Chọn lắp khối lệnh Python có tự động thụt lề (`60` khối trên 13 tầng, gồm `16` khối bẫy), bảng theo dõi trực tiếp 4 ô (`Biến | Đầu ra | Trạng thái | Bước`), chạy **Từng bước** và nút **`NGẮT KHẨN CẤP`** khi gặp vòng lặp vô hạn ở Tầng 6.
+  - **Chặng 2 — Chạm Sửa Dòng Lỗi Hạ Quái (triệt lỗi treo màn Quái):** Quái (`60 HP`) làm hỏng `1–3` dòng code đỏ (`24` dòng lỗi trên 13 tầng); chạm dòng đỏ chọn bản sửa trong `3` phương án để bắn phép, lỗi lần đầu kích hoạt **Khiên Pha Lê** (0 sát thương), hạ Quái rơi **Cổ Ngữ** trực tiếp xuống sàn đấu.
+  - **Chặng 3 — Tự Code có Phím Nhanh & Đấu Boss:** Giữ trọn lõi đua **Operation Steps** & luật chấm **3 tầng** công bằng trên nền Đại Sảnh Tháp (`tower_chamber_bg.webp`), bổ sung thanh **`PHÍM NHANH`** (`61` phím chèn nhanh trên 13 tầng) và rơi **Bảo Thạch** xuống sàn đấu khi hạ Boss.
+- **Thuật ngữ qua Popup & Rơi/Nhặt 26 Cổ Ngữ RPG trên sàn:**
+  - **Glossary Popup (`37` mục Python 10):** Rê chuột hoặc focus vào từ khóa Python (`print`, `int`, `if`, `for`, `while`, `def`, `return`, `global`...) để xem nhanh giải thích 1–2 dòng + ví dụ.
+  - **Rơi vật phẩm rải rác trên sàn đá (`FloorLootLayer`):** Hạ Quái/Boss làm vật phẩm rơi rải rác trên sàn; bấm để thu ngay vào **Túi Đồ Cổ Ngữ**, hoặc sau **`10 giây`** không chạm vật phẩm sẽ **nhấp nháy `5` lần** rồi tự bay vào Túi (rời màn sớm vẫn tự lưu).
+- **Dẫn tay tương tác trực tiếp ở Tầng 1 (`GuidedPointerOverlay`):** Khung vàng nhấp nháy + mũi tên bám sát nút thật (vẫn bấm được, có nút `Bỏ qua`) thay cho modal hướng dẫn 3 trang.
+- **Bảo toàn 100% `v3.0.0` & Lưu trữ `codecombat_save_v4`:** Giữ nguyên Cổng Đăng nhập, Bản đồ Thành phố 7 điểm (2 tháp tĩnh không aura + 5 dungeon xanh xoay), ShortQuest Arena 5 ải, Khiên vàng–pha lê & Nhân vật mặc định #1; tự động di trú an toàn từ `v3`/`v2`/`v1`.
 
-## Số liệu kiểm đếm thực tế (`v3.0.0` — đếm trực tiếp từ mã nguồn)
-- **Màn Đăng nhập & Bản đồ Thành phố Fantasy (`src/game/fantasyRegistry.ts`):**
-  - **1 Nhân vật mặc định #1** (`cyber-drone-01`), **2 Thành trì tĩnh mở ngay** (`Tháp Tân Thủ`, `Đấu trường ShortQuest`), **5 Cổng Dungeon xanh xoay** chưa khai mở, **2 cụm mây trôi parallax**.
-- **Tháp Tân Thủ (13 tầng · 4 chặng · Bài 16–28):**
-  - **13 câu Khởi động khám phá**, **34 mốc thực hành Phòng Lab** (gồm **24 mốc chạy đúng** + **10 mốc thí nghiệm lỗi cố ý**: `2 SYNTAX_ERROR`, `7 RUNTIME_ERROR`, `1 STEP_LIMIT`), **22 sơ đồ tương tác**.
-  - **65 câu hỏi trắc nghiệm Đánh Quái** (5 câu/tầng) + **13 bài code kết liễu Quái** (**36 test case**, gồm **3 màn Gỡ Bug** ở Tầng 1, 11, 12).
-  - **13 trận Đấu Boss chốt đơn vị bài** (**10** tầng chế độ Script, **3** tầng chế độ Hàm `def`), **39 cặp ví dụ** `Input → Output`, **34 Sanity Cases** chống hard-code + bộ sinh Test ngẫu nhiên có hạt giống.
-- **Đấu trường ShortQuest (5 ải):** `sq-01-find-index` → `sq-05-majority`, **15 cặp ví dụ**, **10 Sanity Cases** + bộ sinh Test ngẫu nhiên 4 nhóm (`BEST` / `AVG` / `WORST` / `SKEWED`).
-- **37 Runtime Assets** sạch nền RGBA/WebP trong `public/assets/` gắn cache-bust `?v=20261214c` *(+17 ảnh đối chiếu gốc trong `public/assets/ref/` đã loại khỏi PWA precache)*:
-  - `public/assets/fantasy/` (7): `building_novice_tower.png`, `building_shortquest_citadel.png`, `city_map_bg.webp`, `login_portal_bg.webp`, `prop_floating_cloud.png`, `vfx_dungeon_portal_blue.png`, `vfx_portal_glow.png`
-  - `public/assets/vfx/` (3): `vfx_bot_bolt.png`, `vfx_hero_shield.png`, `vfx_player_bolt.png`
-  - `public/assets/bg/` (2): `arena_strip_bg.webp`, `tower_map_bg.webp`
-  - `public/assets/props/` (2): `output_gate_base.png`, `output_gate_core.png`
-  - `public/assets/rigs/player/` (6): `aura_ring_back.png`, `body_core.png`, `collar_ring_front.png`, `visor_head.png`, `wing_fin_far.png`, `wing_fin_near.png`
-  - `public/assets/rigs/bot/` (7): `aura_ring_back.png`, `body_core.png`, `boss_crown_fx.png`, `collar_guard_front.png`, `optic_head.png`, `shield_fin_far.png`, `shield_fin_near.png`
-  - `public/assets/ui/` (10): `icon_boss.png`, `icon_combo.png`, `icon_dice.png`, `icon_hint.png`, `icon_hp.png`, `icon_lab.png`, `icon_quiz.png`, `icon_shield.png`, `icon_tower.png`, `icon_trophy.png`
-- **Engine, Save & PWA:** Sandboxed Python-3 Runner trong Web Worker (trần **2.000 bước** chống lặp vô hạn); `localStorage` khóa `codecombat_save_v3` (tự di trú từ `v2` & `v1`) kèm nút Đặt lại có xác nhận; PWA Workbox (`skipWaiting: true`, `clientsClaim: true`, `cleanupOutdatedCaches: true`, `ignoreURLParametersMatching: [/^v$/]`, `globIgnores: ['**/ref/**']`); `100%` cặp màu chữ/nền trên 2 màn Fantasy đạt **WCAG 2.1 AA+** (`6.15:1`–`16.57:1`).
+## Số liệu kiểm đếm thực tế (`v4.0.0` — đếm trực tiếp từ mã nguồn)
+- **Cổng Đăng nhập & Bản đồ Thành phố Fantasy (`src/game/fantasyRegistry.ts`):**
+  - **1** Nhân vật mặc định #1 (`cyber-drone-01`), **2** Thành trì tĩnh mở ngay (`Tháp Tân Thủ`, `Đấu trường ShortQuest`), **5** Cổng Dungeon xanh xoay chưa mở, **2** cụm mây trôi parallax.
+- **Tháp Tân Thủ `v4.0.0` (`13` tầng · `4` Vùng · Bài 16 → Bài 28):**
+  - **13** mốc bản đồ leo tháp (`TOWER_MAP_WAYPOINTS`), tổng tối đa **117 sao** (`3 ★`/chặng × `3` chặng × `13` tầng).
+  - **Chặng 1 (Lắp Khối):** **60** khối lệnh (gồm **16** khối bẫy cú pháp/logic), chạy thực bằng Python-3 Sandbox.
+  - **Chặng 2 (Sửa Lỗi Hạ Quái):** **24** dòng lỗi đỏ (`3` phương án chọn sửa mỗi dòng), `100%` xác minh bản lỗi fail & bản sửa pass trên cả 13 tầng.
+  - **Chặng 3 (Đấu Boss):** **13** Boss (**10** tầng chế độ Script, **3** tầng chế độ Hàm `def`), **61** phím chèn nhanh, **39** cặp ví dụ `Input → Output`, **34** Sanity Cases + bộ sinh Test ngẫu nhiên có hạt giống.
+  - **Học khái niệm không tường chữ:** **37** mục từ điển Glossary Popup (`src/data/tower/glossary.ts`) + **26** Cổ Ngữ & Bảo Thạch RPG sưu tầm (`src/data/tower/relics.ts`, `2` vật phẩm/tầng).
+- **Đấu trường ShortQuest (`5` ải):** `sq-01-find-index` → `sq-05-majority`, **15** cặp ví dụ, **10** Sanity Cases + bộ sinh Test ngẫu nhiên 4 nhóm (`BEST` / `AVG` / `WORST` / `SKEWED`).
+- **45 Runtime Assets** sạch nền RGBA/WebP trong `public/assets/` gắn cache-bust `?v=20261214d` *(+20 ảnh đối chiếu gốc trong `public/assets/ref/` đã loại khỏi PWA precache)*:
+  - `public/assets/fantasy/` (**15**): `building_novice_tower.png`, `building_shortquest_citadel.png`, `city_map_bg.webp`, `icon_star_empty.png`, `icon_star_filled.png`, `login_portal_bg.webp`, `prop_floating_cloud.png`, `relic_crown_sigil.png`, `relic_crystal_gear.png`, `relic_prism_chest.png`, `relic_rune_scroll.png`, `tower_chamber_bg.webp`, `tower_climb_map_bg.webp`, `vfx_dungeon_portal_blue.png`, `vfx_portal_glow.png`
+  - `public/assets/vfx/` (**3**): `vfx_bot_bolt.png`, `vfx_hero_shield.png`, `vfx_player_bolt.png`
+  - `public/assets/bg/` (**2**): `arena_strip_bg.webp`, `tower_map_bg.webp`
+  - `public/assets/props/` (**2**): `output_gate_base.png`, `output_gate_core.png`
+  - `public/assets/rigs/player/` (**6**): `aura_ring_back.png`, `body_core.png`, `collar_ring_front.png`, `visor_head.png`, `wing_fin_far.png`, `wing_fin_near.png`
+  - `public/assets/rigs/bot/` (**7**): `aura_ring_back.png`, `body_core.png`, `boss_crown_fx.png`, `collar_guard_front.png`, `optic_head.png`, `shield_fin_far.png`, `shield_fin_near.png`
+  - `public/assets/ui/` (**10**): `icon_boss.png`, `icon_combo.png`, `icon_dice.png`, `icon_hint.png`, `icon_hp.png`, `icon_lab.png`, `icon_quiz.png`, `icon_shield.png`, `icon_tower.png`, `icon_trophy.png`
+- **Engine, Save & PWA:** Sandboxed Python-3 Runner trong Web Worker có tự động `fallbackSync()` chống treo (trần **2.000 bước**); `localStorage` khóa `codecombat_save_v4` (tự di trú từ `v3`, `v2`, `v1`); PWA Workbox (`skipWaiting: true`, `clientsClaim: true`, `cleanupOutdatedCaches: true`, `ignoreURLParametersMatching: [/^v$/]`, `globIgnores: ['**/ref/**']`); `17/17` cặp màu Tháp `v4.0.0` đạt **WCAG 2.1 AA+** (`5.94:1`–`16.30:1`).
 
 ## Chạy thử trên máy (Local Development)
 
@@ -61,11 +67,11 @@ npm run preview
 
 ## Smoke Test 6 điểm sau khi xuất bản
 1. Mở link GitHub Pages bằng **cửa sổ ẩn danh**.
-2. Nếu mở trên trình duyệt từng chơi bản cũ (`v1`/`v2`), bấm tải lại (`F5` / `Ctrl+R`) 1 lần sau khi Service Worker cập nhật để nạp bản `v3.0.0`.
-3. Mở DevTools **Console** xác nhận `0` lỗi đỏ; tab **Network** xác nhận toàn bộ **37 file** trong `public/assets/` trả về `200`.
-4. Đi qua **Cổng Đăng nhập → Bản đồ Thành phố Fantasy**, di chuột kiểm tra **2 Thành trì tĩnh** (không aura dưới chân, sáng viền vàng), bấm thử **5 Cổng Dungeon xanh xoay**, rồi vào **Tháp Tân Thủ** / **ShortQuest** kiểm tra khớp nhân vật, quỹ đạo kỹ năng và **Khiên vàng–pha lê mới** khi kích hoạt Near-Miss.
-5. Kiểm tra màn hình di động (`375px`) không tràn ngang, vuốt ngang bản đồ mượt và thanh lối vào nhanh bên dưới dễ bấm (`≥ 44px`).
-6. Kiểm tra nút **Đặt lại** (xác nhận xóa) hoạt động sạch và lưu lại đúng sau khi tải lại trang.
+2. Nếu mở trên trình duyệt từng chơi bản cũ (`v1`/`v2`/`v3`), bấm tải lại (`F5` / `Ctrl+R`) 1 lần sau khi Service Worker cập nhật để nạp bản `v4.0.0`.
+3. Mở DevTools **Console** xác nhận `0` lỗi đỏ; tab **Network** xác nhận toàn bộ **45 file** trong `public/assets/` trả về `200` (không lỗi 404).
+4. Vào **Tháp Tân Thủ Tầng 1**: chơi trọn 3 chặng (**Lắp khối** + rê chuột Glossary → **Chạm sửa dòng đỏ hạ Quái** + nhặt Cổ Ngữ rơi dưới sàn hoặc chờ `10s` nhấp nháy `5` lần tự bay vào Túi → **Đấu Boss** với thanh Phím nhanh + nhặt Bảo Thạch), mở **Túi Đồ Cổ Ngữ** đọc bí kíp.
+5. Kiểm tra màn hình di động (`375px`) không tràn ngang, vuốt ngang bản đồ Thành phố & bản đồ Leo Tháp mượt, nút bấm dễ chạm (`≥ 44px`).
+6. Kiểm tra nút **Reset** (xác nhận 2 bước), quay lại Thành phố xác nhận **2 Thành trì tĩnh + 5 Dungeon xanh xoay + ShortQuest Arena** nguyên vẹn và lưu đúng tiến trình khi tải lại trang.
 
 ## Hoàn tác nhanh (Rollback)
 ```bash

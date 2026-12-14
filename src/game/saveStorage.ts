@@ -2,7 +2,10 @@ import { DEFAULT_HERO_ID } from './fantasyRegistry';
 
 export const SAVE_STORAGE_KEY_V1 = 'codecombat_shortquest_save_v1';
 export const SAVE_STORAGE_KEY_V2 = 'codecombat_save_v2';
-export const SAVE_STORAGE_KEY = 'codecombat_save_v3';
+export const SAVE_STORAGE_KEY_V3 = 'codecombat_save_v3';
+export const SAVE_STORAGE_KEY = 'codecombat_save_v4';
+
+export const MAX_TOWER_STARS = 117; // 13 floors * 3 stages * 3 stars
 
 export interface RoundHistoryEntry {
   stage: number;
@@ -47,13 +50,18 @@ export interface FloorProgressSave {
   bestBossSteps: number | null;
 }
 
+export type FloorStarsTuple = [number, number, number]; // [stage1Blocks, stage2DebugMob, stage3Boss] (0..3 each)
+
 export interface TowerProgressSave {
   unlockedFloor: number; // 1..13
   teacherUnlockAll: boolean;
   tutorialLabDone: boolean;
   tutorialBossDone: boolean;
+  guidedOnboardingDone: boolean;
   graduated: boolean;
   floors: Record<number, FloorProgressSave>;
+  stageStars: Record<number, FloorStarsTuple>;
+  collectedRelicIds: string[];
 }
 
 export interface CodeCombatSaveV2 {
@@ -63,7 +71,7 @@ export interface CodeCombatSaveV2 {
     activeMatch: ActiveMatchSave | null;
     records: SaveRecords;
   };
-  tower: TowerProgressSave;
+  tower: Omit<TowerProgressSave, 'guidedOnboardingDone' | 'stageStars' | 'collectedRelicIds'>;
 }
 
 export interface LocalDemoProfile {
@@ -88,6 +96,17 @@ export interface CodeCombatSaveV3 {
     activeMatch: ActiveMatchSave | null;
     records: SaveRecords;
   };
+  tower: Partial<TowerProgressSave>;
+}
+
+export interface CodeCombatSaveV4 {
+  version: 4;
+  muted: boolean;
+  auth: AuthSaveState;
+  shortQuest: {
+    activeMatch: ActiveMatchSave | null;
+    records: SaveRecords;
+  };
   tower: TowerProgressSave;
 }
 
@@ -105,8 +124,11 @@ export function createDefaultTowerSave(): TowerProgressSave {
     teacherUnlockAll: false,
     tutorialLabDone: false,
     tutorialBossDone: false,
+    guidedOnboardingDone: false,
     graduated: false,
     floors: {},
+    stageStars: {},
+    collectedRelicIds: [],
   };
 }
 
@@ -118,8 +140,8 @@ export function createDefaultAuthState(): AuthSaveState {
   };
 }
 
-const DEFAULT_SAVE_V3: CodeCombatSaveV3 = {
-  version: 3,
+const DEFAULT_SAVE_V4: CodeCombatSaveV4 = {
+  version: 4,
   muted: false,
   auth: createDefaultAuthState(),
   shortQuest: {
@@ -140,14 +162,101 @@ export function getFloorProgress(tower: TowerProgressSave, floorNum: number): Fl
   );
 }
 
+export function getFloorStageStars(tower: TowerProgressSave, floorNum: number): FloorStarsTuple {
+  const tuple = tower.stageStars?.[floorNum];
+  if (Array.isArray(tuple) && tuple.length === 3) {
+    return [
+      Math.max(0, Math.min(3, Number(tuple[0]) || 0)),
+      Math.max(0, Math.min(3, Number(tuple[1]) || 0)),
+      Math.max(0, Math.min(3, Number(tuple[2]) || 0)),
+    ];
+  }
+  // Derive baseline stars from legacy lab/mob/boss completion flags if migrating
+  const prog = getFloorProgress(tower, floorNum);
+  return [prog.labDone ? 3 : 0, prog.mobDone ? 3 : 0, prog.bossDone ? 3 : 0];
+}
+
+export function getFloorTotalStars(tower: TowerProgressSave, floorNum: number): number {
+  const [s1, s2, s3] = getFloorStageStars(tower, floorNum);
+  return s1 + s2 + s3;
+}
+
+export function getTotalTowerStars(tower: TowerProgressSave): number {
+  let sum = 0;
+  for (let f = 1; f <= 13; f++) {
+    sum += getFloorTotalStars(tower, f);
+  }
+  return sum;
+}
+
+export function recordFloorStageStars(
+  tower: TowerProgressSave,
+  floorNum: number,
+  stage: 1 | 2 | 3,
+  stars: number
+): TowerProgressSave {
+  const clamped = Math.max(0, Math.min(3, Math.round(stars)));
+  const prev = getFloorStageStars(tower, floorNum);
+  const nextTuple: FloorStarsTuple = [...prev] as FloorStarsTuple;
+  nextTuple[stage - 1] = Math.max(prev[stage - 1], clamped);
+  return {
+    ...tower,
+    stageStars: {
+      ...tower.stageStars,
+      [floorNum]: nextTuple,
+    },
+  };
+}
+
+export function collectRelicsIntoTower(
+  tower: TowerProgressSave,
+  relicIds: string[]
+): TowerProgressSave {
+  if (!relicIds.length) return tower;
+  const set = new Set(tower.collectedRelicIds ?? []);
+  let changed = false;
+  for (const id of relicIds) {
+    if (id && !set.has(id)) {
+      set.add(id);
+      changed = true;
+    }
+  }
+  if (!changed) return tower;
+  return {
+    ...tower,
+    collectedRelicIds: Array.from(set),
+  };
+}
+
 function sanitizeTower(raw?: Partial<TowerProgressSave>): TowerProgressSave {
+  const floors = raw?.floors ?? {};
+  const stageStars: Record<number, FloorStarsTuple> = {};
+  if (raw?.stageStars && typeof raw.stageStars === 'object') {
+    for (const [k, val] of Object.entries(raw.stageStars)) {
+      const fn = Number(k);
+      if (fn >= 1 && fn <= 13 && Array.isArray(val) && val.length === 3) {
+        stageStars[fn] = [
+          Math.max(0, Math.min(3, Number(val[0]) || 0)),
+          Math.max(0, Math.min(3, Number(val[1]) || 0)),
+          Math.max(0, Math.min(3, Number(val[2]) || 0)),
+        ];
+      }
+    }
+  }
+  const collectedRelicIds = Array.isArray(raw?.collectedRelicIds)
+    ? Array.from(new Set(raw.collectedRelicIds.filter((x): x is string => typeof x === 'string')))
+    : [];
+
   return {
     unlockedFloor: Math.max(1, Math.min(13, raw?.unlockedFloor ?? 1)),
     teacherUnlockAll: Boolean(raw?.teacherUnlockAll),
     tutorialLabDone: Boolean(raw?.tutorialLabDone),
     tutorialBossDone: Boolean(raw?.tutorialBossDone),
+    guidedOnboardingDone: Boolean(raw?.guidedOnboardingDone),
     graduated: Boolean(raw?.graduated),
-    floors: raw?.floors ?? {},
+    floors,
+    stageStars,
+    collectedRelicIds,
   };
 }
 
@@ -186,14 +295,14 @@ function sanitizeAuth(raw?: Partial<AuthSaveState>): AuthSaveState {
   };
 }
 
-export function loadSaveDataV3(): CodeCombatSaveV3 {
+export function loadSaveDataV4(): CodeCombatSaveV4 {
   try {
-    const rawV3 = window.localStorage.getItem(SAVE_STORAGE_KEY);
-    if (rawV3) {
-      const parsed = JSON.parse(rawV3) as Partial<CodeCombatSaveV3>;
-      if (parsed.version === 3) {
+    const rawV4 = window.localStorage.getItem(SAVE_STORAGE_KEY);
+    if (rawV4) {
+      const parsed = JSON.parse(rawV4) as Partial<CodeCombatSaveV4>;
+      if (parsed.version === 4) {
         return {
-          version: 3,
+          version: 4,
           muted: Boolean(parsed.muted),
           auth: sanitizeAuth(parsed.auth),
           shortQuest: {
@@ -205,13 +314,33 @@ export function loadSaveDataV3(): CodeCombatSaveV3 {
       }
     }
 
-    // Auto-migrate v2 -> v3 preserving 100% Tower & ShortQuest progress
+    // Auto-migrate v3 -> v4
+    const rawV3 = window.localStorage.getItem(SAVE_STORAGE_KEY_V3);
+    if (rawV3) {
+      const v3 = JSON.parse(rawV3) as Partial<CodeCombatSaveV3>;
+      if (v3.version === 3) {
+        const migrated: CodeCombatSaveV4 = {
+          version: 4,
+          muted: Boolean(v3.muted),
+          auth: sanitizeAuth(v3.auth),
+          shortQuest: {
+            activeMatch: v3.shortQuest?.activeMatch ?? null,
+            records: sanitizeRecords(v3.shortQuest?.records),
+          },
+          tower: sanitizeTower(v3.tower),
+        };
+        persistSaveDataV4(migrated);
+        return migrated;
+      }
+    }
+
+    // Auto-migrate v2 -> v4
     const rawV2 = window.localStorage.getItem(SAVE_STORAGE_KEY_V2);
     if (rawV2) {
       const v2 = JSON.parse(rawV2) as Partial<CodeCombatSaveV2>;
       if (v2.version === 2) {
-        const migrated: CodeCombatSaveV3 = {
-          version: 3,
+        const migrated: CodeCombatSaveV4 = {
+          version: 4,
           muted: Boolean(v2.muted),
           auth: createDefaultAuthState(),
           shortQuest: {
@@ -220,18 +349,18 @@ export function loadSaveDataV3(): CodeCombatSaveV3 {
           },
           tower: sanitizeTower(v2.tower),
         };
-        persistSaveDataV3(migrated);
+        persistSaveDataV4(migrated);
         return migrated;
       }
     }
 
-    // Auto-migrate legacy v1 ShortQuest progress -> v3
+    // Auto-migrate v1 -> v4
     const rawV1 = window.localStorage.getItem(SAVE_STORAGE_KEY_V1);
     if (rawV1) {
       const v1 = JSON.parse(rawV1) as Partial<ShortQuestSaveV1>;
       if (v1.version === 1) {
-        const migrated: CodeCombatSaveV3 = {
-          version: 3,
+        const migrated: CodeCombatSaveV4 = {
+          version: 4,
           muted: Boolean(v1.muted),
           auth: createDefaultAuthState(),
           shortQuest: {
@@ -240,17 +369,17 @@ export function loadSaveDataV3(): CodeCombatSaveV3 {
           },
           tower: createDefaultTowerSave(),
         };
-        persistSaveDataV3(migrated);
+        persistSaveDataV4(migrated);
         return migrated;
       }
     }
   } catch {
     // Ignore storage/parse failures safely
   }
-  return structuredClone(DEFAULT_SAVE_V3);
+  return structuredClone(DEFAULT_SAVE_V4);
 }
 
-export function persistSaveDataV3(data: CodeCombatSaveV3): void {
+export function persistSaveDataV4(data: CodeCombatSaveV4): void {
   try {
     window.localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(data));
   } catch {
@@ -258,10 +387,11 @@ export function persistSaveDataV3(data: CodeCombatSaveV3): void {
   }
 }
 
-export function resetSaveDataV3(): CodeCombatSaveV3 {
-  const fresh = structuredClone(DEFAULT_SAVE_V3);
+export function resetSaveDataV4(): CodeCombatSaveV4 {
+  const fresh = structuredClone(DEFAULT_SAVE_V4);
   try {
     window.localStorage.removeItem(SAVE_STORAGE_KEY);
+    window.localStorage.removeItem(SAVE_STORAGE_KEY_V3);
     window.localStorage.removeItem(SAVE_STORAGE_KEY_V2);
     window.localStorage.removeItem(SAVE_STORAGE_KEY_V1);
   } catch {
@@ -270,10 +400,6 @@ export function resetSaveDataV3(): CodeCombatSaveV3 {
   return fresh;
 }
 
-/**
- * AuthAdapter interface (currently implemented by LocalDemoAuthAdapter).
- * Future remote account / tournament login only needs to swap this adapter.
- */
 export interface AuthAdapter {
   getActiveProfile(auth: AuthSaveState): LocalDemoProfile | null;
   signInDemo(
@@ -346,29 +472,62 @@ export const LocalDemoAuthAdapter: AuthAdapter = {
   },
 };
 
-// Backward-compatible v2 & v1 helpers kept intact
+// Backward-compatible helpers kept intact
+export function loadSaveDataV3(): CodeCombatSaveV3 {
+  const v4 = loadSaveDataV4();
+  return {
+    version: 3,
+    muted: v4.muted,
+    auth: v4.auth,
+    shortQuest: v4.shortQuest,
+    tower: v4.tower,
+  };
+}
+
+export function persistSaveDataV3(data: CodeCombatSaveV3): void {
+  const cur = loadSaveDataV4();
+  persistSaveDataV4({
+    ...cur,
+    muted: data.muted,
+    auth: data.auth,
+    shortQuest: data.shortQuest,
+    tower: sanitizeTower(data.tower),
+  });
+}
+
+export function resetSaveDataV3(): CodeCombatSaveV3 {
+  const fresh = resetSaveDataV4();
+  return {
+    version: 3,
+    muted: fresh.muted,
+    auth: fresh.auth,
+    shortQuest: fresh.shortQuest,
+    tower: fresh.tower,
+  };
+}
+
 export function loadSaveDataV2(): CodeCombatSaveV2 {
-  const v3 = loadSaveDataV3();
+  const v4 = loadSaveDataV4();
   return {
     version: 2,
-    muted: v3.muted,
-    shortQuest: v3.shortQuest,
-    tower: v3.tower,
+    muted: v4.muted,
+    shortQuest: v4.shortQuest,
+    tower: v4.tower,
   };
 }
 
 export function persistSaveDataV2(data: CodeCombatSaveV2): void {
-  const v3 = loadSaveDataV3();
-  persistSaveDataV3({
-    ...v3,
+  const cur = loadSaveDataV4();
+  persistSaveDataV4({
+    ...cur,
     muted: data.muted,
     shortQuest: data.shortQuest,
-    tower: data.tower,
+    tower: sanitizeTower(data.tower),
   });
 }
 
 export function resetSaveDataV2(): CodeCombatSaveV2 {
-  const fresh = resetSaveDataV3();
+  const fresh = resetSaveDataV4();
   return {
     version: 2,
     muted: fresh.muted,
@@ -378,19 +537,19 @@ export function resetSaveDataV2(): CodeCombatSaveV2 {
 }
 
 export function loadSaveData(): ShortQuestSaveV1 {
-  const v3 = loadSaveDataV3();
+  const v4 = loadSaveDataV4();
   return {
     version: 1,
-    activeMatch: v3.shortQuest.activeMatch,
-    records: v3.shortQuest.records,
-    muted: v3.muted,
+    activeMatch: v4.shortQuest.activeMatch,
+    records: v4.shortQuest.records,
+    muted: v4.muted,
   };
 }
 
 export function persistSaveData(data: ShortQuestSaveV1): void {
-  const v3 = loadSaveDataV3();
-  persistSaveDataV3({
-    ...v3,
+  const cur = loadSaveDataV4();
+  persistSaveDataV4({
+    ...cur,
     muted: data.muted,
     shortQuest: {
       activeMatch: data.activeMatch,
@@ -400,7 +559,7 @@ export function persistSaveData(data: ShortQuestSaveV1): void {
 }
 
 export function resetSaveData(): ShortQuestSaveV1 {
-  const fresh = resetSaveDataV3();
+  const fresh = resetSaveDataV4();
   return {
     version: 1,
     activeMatch: fresh.shortQuest.activeMatch,
