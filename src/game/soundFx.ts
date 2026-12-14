@@ -107,6 +107,15 @@ class CyberSoundEngine {
     });
   }
 
+  playLabStep(): void {
+    this.tone(523.25, 783.99, 0.13, 'triangle', 0.06, 0);
+    this.tone(783.99, 1046.5, 0.12, 'sine', 0.05, 0.07);
+  }
+
+  playTutorialTick(): void {
+    this.tone(660, 740, 0.07, 'sine', 0.04, 0);
+  }
+
   dispose(): void {
     if (this.ctx) {
       this.ctx.close().catch(() => {});

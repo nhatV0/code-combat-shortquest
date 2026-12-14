@@ -1,27 +1,51 @@
-import { evaluateDuel, type DuelEvaluationRequest, type DuelEvaluationResult } from './validator';
+import {
+  evaluateDuel,
+  evaluateMobCodeTask,
+  evaluateTowerBossDuel,
+  runLabSandbox,
+  type DuelEvaluationRequest,
+  type DuelEvaluationResult,
+  type LabRunRequest,
+  type LabRunResult,
+  type MobCodeEvalRequest,
+  type MobCodeEvalResult,
+  type TowerBossDuelRequest,
+} from './validator';
 
-interface WorkerInbound {
-  id: number;
-  payload: DuelEvaluationRequest;
-}
+export type WorkerInbound =
+  | { id: number; kind: 'DUEL_SHORTQUEST'; payload: DuelEvaluationRequest }
+  | { id: number; kind: 'RUN_LAB'; payload: LabRunRequest }
+  | { id: number; kind: 'EVAL_MOB_CODE'; payload: MobCodeEvalRequest }
+  | { id: number; kind: 'DUEL_TOWER_BOSS'; payload: TowerBossDuelRequest };
 
-interface WorkerOutbound {
+export type WorkerResultPayload = DuelEvaluationResult | LabRunResult | MobCodeEvalResult;
+
+export interface WorkerOutbound {
   id: number;
-  result?: DuelEvaluationResult;
+  result?: WorkerResultPayload;
   error?: string;
 }
 
 self.onmessage = (event: MessageEvent<WorkerInbound>) => {
-  const { id, payload } = event.data;
+  const msg = event.data;
   try {
-    const result = evaluateDuel(payload);
-    const msg: WorkerOutbound = { id, result };
-    self.postMessage(msg);
+    let result: WorkerResultPayload;
+    if (msg.kind === 'RUN_LAB') {
+      result = runLabSandbox(msg.payload);
+    } else if (msg.kind === 'EVAL_MOB_CODE') {
+      result = evaluateMobCodeTask(msg.payload);
+    } else if (msg.kind === 'DUEL_TOWER_BOSS') {
+      result = evaluateTowerBossDuel(msg.payload);
+    } else {
+      result = evaluateDuel(msg.payload);
+    }
+    const out: WorkerOutbound = { id: msg.id, result };
+    self.postMessage(out);
   } catch (err) {
-    const msg: WorkerOutbound = {
-      id,
+    const out: WorkerOutbound = {
+      id: msg.id,
       error: err instanceof Error ? err.message : 'Lỗi worker thực thi',
     };
-    self.postMessage(msg);
+    self.postMessage(out);
   }
 };

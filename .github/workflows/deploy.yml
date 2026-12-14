@@ -1,4 +1,4 @@
-name: Deploy Code Combat ShortQuest to GitHub Pages
+name: Deploy Code Combat (Thap Tan Thu & ShortQuest) to GitHub Pages
 
 on:
   push:

@@ -11,15 +11,15 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Code Combat — ShortQuest',
-        short_name: 'ShortQuest',
-        description: 'Đấu trường đua tốc độ thuật toán 1v1 tối giản',
+        name: 'Code Combat — Tháp Tân Thủ & ShortQuest',
+        short_name: 'Code Combat',
+        description: 'Tháp Tân Thủ 13 tầng Tin học 10 KNTT & Đấu trường ShortQuest Python 1v1',
         theme_color: '#0B0F17',
         background_color: '#0B0F17',
         display: 'standalone',
         icons: [
           {
-            src: 'assets/ui/icon_combo.png',
+            src: 'assets/ui/icon_tower.png',
             sizes: '113x128',
             type: 'image/png'
           }
@@ -37,5 +37,25 @@ export default defineConfig({
   ],
   worker: {
     format: 'es'
-  }
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/@codemirror') || id.includes('node_modules/@lezer')) {
+            return 'codemirror';
+          }
+          if (id.includes('node_modules/motion') || id.includes('node_modules/framer-motion')) {
+            return 'motion';
+          }
+          if (id.includes('node_modules/react') || id.includes('node_modules/scheduler')) {
+            return 'react-vendor';
+          }
+          if (id.includes('src/data/tower/')) {
+            return 'tower-curriculum';
+          }
+        },
+      },
+    },
+  },
 });

@@ -1,8 +1,9 @@
 export const ASSET_BASE_URL = import.meta.env.BASE_URL || './';
-export const ASSET_VERSION = '20261214a';
+export const ASSET_VERSION = '20261214b';
 
 export const ASSETS = {
   arenaStripBg: 'bg/arena_strip_bg.webp',
+  towerMapBg: 'bg/tower_map_bg.webp',
   outputGateBase: 'props/output_gate_base.png',
   outputGateCore: 'props/output_gate_core.png',
   vfxPlayerBolt: 'vfx/vfx_player_bolt.png',
@@ -25,6 +26,11 @@ export const ASSETS = {
   iconCombo: 'ui/icon_combo.png',
   iconHint: 'ui/icon_hint.png',
   iconHp: 'ui/icon_hp.png',
+  iconTower: 'ui/icon_tower.png',
+  iconLab: 'ui/icon_lab.png',
+  iconQuiz: 'ui/icon_quiz.png',
+  iconBoss: 'ui/icon_boss.png',
+  iconTrophy: 'ui/icon_trophy.png',
 } as const;
 
 export type AssetKey = keyof typeof ASSETS;

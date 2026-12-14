@@ -43,6 +43,8 @@ export interface ArenaCanvasHandle {
   triggerTargetHitFx: (opts: { isLuckUpset: boolean; comboUp: boolean; isBoss: boolean }) => void;
   triggerValidSlowFx: () => void;
   triggerCrashFx: () => void;
+  triggerLabPulseFx: (tone: 'ok' | 'err') => void;
+  triggerQuizShotFx: (correct: boolean) => void;
   resetVisuals: () => void;
 }
 
@@ -289,6 +291,83 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(funct
           },
         })
       );
+    },
+
+    triggerLabPulseFx(tone) {
+      const nowSec = performance.now() / 1000;
+      actRef.current.setPose('player', tone === 'ok' ? 'focus' : 'nearmiss', nowSec);
+      if (propsRef.current.reducedMotion) return;
+      const g = getGeometry();
+      if (tone === 'ok') {
+        vfxListRef.current.push(
+          new SkillProjectileVfx({
+            kind: 'homing',
+            sx: g.pMuzzleX,
+            sy: g.pMuzzleY,
+            tx: g.gateX,
+            ty: g.gateY,
+            palette: VFX_PALETTES.EMERALD,
+            boltImg: propsRef.current.assets.vfxPlayerBolt,
+            duration: 0.36,
+            curveSign: -1,
+            onImpact: (ix, iy) => {
+              vfxListRef.current.push(new HitBurstVfx(ix, iy, VFX_PALETTES.EMERALD, nextSeed(), 14, 58));
+            },
+          })
+        );
+      } else {
+        actRef.current.triggerImpact('player', 3, 0.03);
+        vfxListRef.current.push(
+          new HitBurstVfx(g.pOx + g.rigSize * 0.5, g.pOy + g.rigSize * 0.54, VFX_PALETTES.AMBER, nextSeed(), 12, 52)
+        );
+      }
+    },
+
+    triggerQuizShotFx(correct) {
+      const nowSec = performance.now() / 1000;
+      if (correct) {
+        actRef.current.setPose('player', 'strike', nowSec);
+        actRef.current.setPose('bot', 'slow', nowSec);
+        if (propsRef.current.reducedMotion) return;
+        const g = getGeometry();
+        vfxListRef.current.push(
+          new SkillProjectileVfx({
+            kind: 'linear',
+            sx: g.pMuzzleX,
+            sy: g.pMuzzleY,
+            tx: g.bOx + g.rigSize * 0.48,
+            ty: g.bOy + g.rigSize * 0.56,
+            palette: VFX_PALETTES.CYAN,
+            boltImg: propsRef.current.assets.vfxPlayerBolt,
+            duration: 0.36,
+            onImpact: (ix, iy) => {
+              actRef.current.triggerImpact('bot', 5, 0.06);
+              vfxListRef.current.push(new HitBurstVfx(ix, iy, VFX_PALETTES.CYAN, nextSeed(), 18, 66));
+            },
+          })
+        );
+      } else {
+        actRef.current.setPose('bot', 'strike', nowSec);
+        actRef.current.setPose('player', 'slow', nowSec);
+        if (propsRef.current.reducedMotion) return;
+        const g = getGeometry();
+        vfxListRef.current.push(
+          new SkillProjectileVfx({
+            kind: 'linear',
+            sx: g.bMuzzleX,
+            sy: g.bMuzzleY,
+            tx: g.pOx + g.rigSize * 0.52,
+            ty: g.pOy + g.rigSize * 0.56,
+            palette: VFX_PALETTES.CORAL,
+            boltImg: propsRef.current.assets.vfxBotBolt,
+            duration: 0.36,
+            onImpact: (ix, iy) => {
+              actRef.current.triggerImpact('player', 4, 0.05);
+              vfxListRef.current.push(new HitBurstVfx(ix, iy, VFX_PALETTES.CORAL, nextSeed(), 14, 54));
+            },
+          })
+        );
+      }
     },
 
     resetVisuals() {

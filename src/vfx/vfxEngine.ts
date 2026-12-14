@@ -42,6 +42,13 @@ export const VFX_PALETTES = {
     bright: '#BFDBFE',
     core: '#FFFFFF',
   },
+  VIOLET: {
+    dark: '#6D28D9',
+    mid: '#9333EA',
+    main: '#C084FC',
+    bright: '#E9D5FF',
+    core: '#FFFFFF',
+  },
 } as const satisfies Record<string, VfxPalette>;
 
 export function createSeededRng(seed: number): () => number {
