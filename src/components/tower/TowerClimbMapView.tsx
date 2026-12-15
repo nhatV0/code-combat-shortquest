@@ -17,6 +17,7 @@ import {
   MAX_TOWER_STARS,
   type TowerProgressSave,
 } from '../../game/saveStorage';
+import { FantasyButton } from './FantasyUiKit';
 
 interface TowerClimbMapViewProps {
   towerSave: TowerProgressSave;
@@ -101,13 +102,9 @@ export function TowerClimbMapView({
       <header className="sticky top-0 z-30 border-b-2 border-[#C88F2B] bg-[#1E2538]/95 px-3 py-2.5 backdrop-blur-xs sm:px-5">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={onGoHome}
-              className="min-h-[44px] cursor-pointer rounded-xl border-2 border-[#C88F2B]/70 bg-[#151B2B] px-3.5 font-code text-xs font-bold text-[#FFF8E7] transition hover:border-[#F7C95C] hover:text-[#F7C95C]"
-            >
+            <FantasyButton variant="wood" onClick={onGoHome}>
               ← Thành phố
-            </button>
+            </FantasyButton>
             <div>
               <h1 className="font-fantasy text-sm font-bold tracking-wider text-[#F7C95C] sm:text-base">
                 THÁP TÂN THỦ · 13 TẦNG
@@ -136,11 +133,7 @@ export function TowerClimbMapView({
             </div>
 
             {/* Relic Bag Button */}
-            <button
-              type="button"
-              onClick={onOpenBag}
-              className="flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#C88F2B] bg-[#28334E] px-3 font-code text-xs font-bold text-[#FFF8E7] shadow-sm transition hover:border-[#F7C95C] hover:text-[#F7C95C]"
-            >
+            <FantasyButton variant="wood" onClick={onOpenBag}>
               <img
                 src={assetUrl('relicPrismChest')}
                 alt="Túi Cổ Ngữ"
@@ -150,7 +143,7 @@ export function TowerClimbMapView({
               <span>
                 Túi ({towerSave.collectedRelicIds.length}/{TOWER_RELICS.length})
               </span>
-            </button>
+            </FantasyButton>
 
             {/* Teacher Unlock Toggle */}
             <button
@@ -432,13 +425,13 @@ export function TowerClimbMapView({
                   [
                     {
                       stage: 1 as const,
-                      title: '1. Lắp khối',
+                      title: '1. Phiến đá',
                       stars: s1Stars,
                       canEnter: activeFloorUnlocked,
                     },
                     {
                       stage: 2 as const,
-                      title: '2. Quái',
+                      title: '2. La bàn',
                       stars: s2Stars,
                       canEnter:
                         activeFloorUnlocked &&
@@ -494,7 +487,7 @@ export function TowerClimbMapView({
                         draggable={false}
                         className={`h-4 w-4 object-contain ${owned ? '' : 'opacity-45 grayscale'}`}
                       />
-                      <span>{owned ? rel.name : `Rơi: ${rel.source === 'mob' ? 'Quái' : 'Boss'}`}</span>
+                      <span>{owned ? rel.name : `${rel.tierLabel}: ${rel.source === 'mob' ? 'Chặng 2' : 'Boss'}`}</span>
                     </button>
                   );
                 })}
@@ -504,13 +497,13 @@ export function TowerClimbMapView({
             {/* Right: Primary Gold CTA */}
             <div className="flex flex-col items-stretch gap-1.5 lg:col-span-2">
               {activeFloorUnlocked ? (
-                <button
-                  type="button"
+                <FantasyButton
+                  variant="gold"
                   onClick={() => onSelectFloor(selectedFloor, recommendedStage)}
-                  className="min-h-[52px] w-full cursor-pointer rounded-xl border-2 border-[#9A6816] bg-[#F4B942] px-4 font-code text-sm font-black tracking-wide text-[#2B1B10] shadow-[0_6px_18px_rgba(200,143,43,0.45)] transition hover:brightness-105 active:scale-[0.98]"
+                  className="min-h-[54px] w-full"
                 >
                   VÀO TẦNG {selectedFloor} →
-                </button>
+                </FantasyButton>
               ) : (
                 <div className="flex min-h-[52px] flex-col items-center justify-center rounded-xl border-2 border-[#C88F2B]/50 bg-[#EBD9B4] px-3 py-2 text-center font-code text-[11px] font-bold text-[#5A3E2B]">
                   <span>Chốt Tầng {selectedFloor - 1} để mở</span>

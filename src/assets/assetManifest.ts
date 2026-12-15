@@ -1,8 +1,8 @@
 export const ASSET_BASE_URL = import.meta.env.BASE_URL || './';
-export const ASSET_VERSION = '20261214d';
+export const ASSET_VERSION = '20261215a';
 
 export const ASSETS = {
-  // Fantasy Kingdom Login, City & Tower v4 (16 runtime assets)
+  // Fantasy Kingdom Login, City & Tower v3/v4 (16 runtime assets)
   fantasyLoginBg: 'fantasy/login_portal_bg.webp',
   fantasyCityBg: 'fantasy/city_map_bg.webp',
   buildingNoviceTower: 'fantasy/building_novice_tower.png',
@@ -19,6 +19,56 @@ export const ASSETS = {
   iconStarFilled: 'fantasy/icon_star_filled.png',
   iconStarEmpty: 'fantasy/icon_star_empty.png',
   vfxHeroShield: 'vfx/vfx_hero_shield.png',
+
+  // Tower v5.0.0: 3 Zone Backgrounds + 8 Puzzle Props & Rings + 8 Fantasy UI Frames (19 runtime assets)
+  zone1VillageBg: 'fantasy/zone1_village_bg.webp',
+  zone2BridgeBg: 'fantasy/zone2_bridge_bg.webp',
+  zone3GateBg: 'fantasy/zone3_gate_bg.webp',
+  propRuneTabletFrame: 'fantasy/prop_rune_tablet_frame.png',
+  propRuneBlockTile: 'fantasy/prop_rune_block_tile.png',
+  propQuestScroll: 'fantasy/prop_quest_scroll.png',
+  propCompassRing: 'fantasy/prop_compass_ring.png',
+  propCompassRingGreen: 'fantasy/prop_compass_ring_green.png',
+  propCompassRingRed: 'fantasy/prop_compass_ring_red.png',
+  propCompassGear: 'fantasy/prop_compass_gear.png',
+  propCompassNeedle: 'fantasy/prop_compass_needle.png',
+  uiBtnGold: 'fantasy/ui_btn_gold.png',
+  uiBtnWood: 'fantasy/ui_btn_wood.png',
+  uiHudPlaque: 'fantasy/ui_hud_plaque.png',
+  uiVictoryBanner: 'fantasy/ui_victory_banner.png',
+  uiBoxPillSm: 'fantasy/ui_box_pill_sm.png',
+  uiBoxWideBar: 'fantasy/ui_box_wide_bar.png',
+  uiPanelSquareCard: 'fantasy/ui_panel_square_card.png',
+  uiPanelModalLg: 'fantasy/ui_panel_modal_lg.png',
+
+  // Tower v5.0.0: 26 Unique Material-Tiered Relic Icons (Village -> Bridge -> Gate -> Castle)
+  relic16Mob: 'fantasy/relics/relic_16_mob.png',
+  relic16Boss: 'fantasy/relics/relic_16_boss.png',
+  relic17Mob: 'fantasy/relics/relic_17_mob.png',
+  relic17Boss: 'fantasy/relics/relic_17_boss.png',
+  relic18Mob: 'fantasy/relics/relic_18_mob.png',
+  relic18Boss: 'fantasy/relics/relic_18_boss.png',
+  relic19Mob: 'fantasy/relics/relic_19_mob.png',
+  relic19Boss: 'fantasy/relics/relic_19_boss.png',
+  relic20Mob: 'fantasy/relics/relic_20_mob.png',
+  relic20Boss: 'fantasy/relics/relic_20_boss.png',
+  relic21Mob: 'fantasy/relics/relic_21_mob.png',
+  relic21Boss: 'fantasy/relics/relic_21_boss.png',
+  relic22Mob: 'fantasy/relics/relic_22_mob.png',
+  relic22Boss: 'fantasy/relics/relic_22_boss.png',
+  relic23Mob: 'fantasy/relics/relic_23_mob.png',
+  relic23Boss: 'fantasy/relics/relic_23_boss.png',
+  relic24Mob: 'fantasy/relics/relic_24_mob.png',
+  relic24Boss: 'fantasy/relics/relic_24_boss.png',
+  relic25Mob: 'fantasy/relics/relic_25_mob.png',
+  relic25Boss: 'fantasy/relics/relic_25_boss.png',
+  relic26Mob: 'fantasy/relics/relic_26_mob.png',
+  relic26Boss: 'fantasy/relics/relic_26_boss.png',
+  relic27Mob: 'fantasy/relics/relic_27_mob.png',
+  relic27Boss: 'fantasy/relics/relic_27_boss.png',
+  relic28Mob: 'fantasy/relics/relic_28_mob.png',
+  relic28Boss: 'fantasy/relics/relic_28_boss.png',
+
   // Preserved v2.0.0 Arena, Rig & UI assets (29 runtime assets)
   arenaStripBg: 'bg/arena_strip_bg.webp',
   towerMapBg: 'bg/tower_map_bg.webp',

@@ -6,6 +6,10 @@ import { soundFx } from '../../game/soundFx';
 interface FloorLootLayerProps {
   drops: TowerRelicSpec[];
   reducedMotion?: boolean;
+  /** Vertical landing band % inside container, defaults to [64, 78] for Arena banner */
+  landYRange?: [number, number];
+  /** Vertical fly destination % (top-right bag), defaults to 12 */
+  flyTargetY?: number;
   onCollect: (relic: TowerRelicSpec) => void;
 }
 
@@ -38,6 +42,8 @@ const FLY_MS = 520;
 export function FloorLootLayer({
   drops,
   reducedMotion = false,
+  landYRange = [64, 78],
+  flyTargetY = 12,
   onCollect,
 }: FloorLootLayerProps) {
   const [items, setItems] = useState<ActiveDropState[]>([]);
@@ -74,7 +80,8 @@ export function FloorLootLayer({
       drops.forEach((relic, idx) => {
         if (existingIds.has(relic.id) || collectedIdsRef.current.has(relic.id)) return;
         const spreadX = 34 + ((idx * 19 + relic.floor * 13) % 34); // 34%..68% across stone arena floor
-        const spreadY = 64 + ((idx * 11 + relic.floor * 7) % 14); // 64%..78% on lower stone floor
+        const ySpan = Math.max(1, Math.round(landYRange[1] - landYRange[0]));
+        const spreadY = landYRange[0] + ((idx * 11 + relic.floor * 7) % ySpan);
         additions.push({
           relic,
           phase: reducedMotion ? 'ground' : 'spawn',
@@ -108,7 +115,7 @@ export function FloorLootLayer({
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [drops, reducedMotion]);
+  }, [drops, reducedMotion, landYRange]);
 
   // Ensure any uncollected floor drops are auto-saved on unmount so nothing is ever lost
   useEffect(() => {
@@ -190,7 +197,7 @@ export function FloorLootLayer({
         const isFlying = it.phase === 'fly';
         const isSpawning = it.phase === 'spawn';
         const tx = isFlying ? 92 : it.landX;
-        const ty = isFlying ? 12 : isSpawning ? Math.max(18, it.landY - 34) : it.landY;
+        const ty = isFlying ? flyTargetY : isSpawning ? Math.max(18, it.landY - 22) : it.landY;
 
         return (
           <div
@@ -226,19 +233,14 @@ export function FloorLootLayer({
               }}
             >
               {!isFlying && (
-                <span className="pointer-events-none absolute bottom-3 h-3 w-12 rounded-full bg-[#F7C95C]/55 blur-[3px]" />
+                <span className="pointer-events-none absolute bottom-1.5 h-3 w-12 rounded-full bg-[#F7C95C]/55 blur-[3px]" />
               )}
               <img
                 src={assetUrl(it.relic.iconKey)}
                 alt={it.relic.name}
                 draggable={false}
-                className="relative h-12 w-12 object-contain drop-shadow-[0_4px_12px_rgba(247,201,92,0.85)] transition-transform hover:scale-110 sm:h-14 sm:w-14"
+                className="relative h-14 w-14 object-contain drop-shadow-[0_4px_14px_rgba(247,201,92,0.88)] transition-transform hover:scale-110 sm:h-16 sm:w-16"
               />
-              {!isFlying && (
-                <span className="relative -mt-1 whitespace-nowrap rounded-full border border-[#C88F2B] bg-[#1E2538]/95 px-2 py-0.5 font-code text-[10px] font-bold text-[#F7C95C] shadow">
-                  {it.phase === 'blink' ? 'Tự thu...' : `Nhặt (${it.remSec}s)`}
-                </span>
-              )}
             </button>
           </div>
         );

@@ -161,14 +161,14 @@ export function RelicBagModal({ open, collectedIds, onClose }: RelicBagModalProp
                       <span
                         className="rounded px-2 py-0.5 font-code text-[10px] font-bold"
                         style={{
-                          backgroundColor: ZONE_META_V4[selected.zone].badgeBg,
-                          color: ZONE_META_V4[selected.zone].badgeText,
+                          backgroundColor: selected.tierBg,
+                          color: selected.tierText,
                         }}
                       >
-                        Tầng {selected.floor} · Bài {selected.lessonNumber}
+                        {selected.tierLabel}
                       </span>
                       <span className="rounded bg-[#EBD9B4] px-2 py-0.5 font-code text-[10px] font-bold text-[#2B1B10]">
-                        {selected.rarity}
+                        Tầng {selected.floor} · Bài {selected.lessonNumber}
                       </span>
                     </div>
                     <h3 className="font-fantasy mt-1 text-base font-bold text-[#2B1B10]">
@@ -193,8 +193,9 @@ export function RelicBagModal({ open, collectedIds, onClose }: RelicBagModalProp
                   </>
                 ) : (
                   <p className="rounded-xl border border-[#C88F2B]/50 bg-[#EBD9B4]/55 p-3 text-xs font-semibold text-[#5A3E2B]">
-                    Hạ {selected.source === 'mob' ? 'Quái Gác Tầng (Chặng 2)' : 'Boss Chốt Tầng (Chặng 3)'} tại{' '}
-                    <strong>Tầng {selected.floor}</strong> rồi nhặt vật phẩm rơi dưới sàn để mở khóa bí kíp này!
+                    Hoàn thành{' '}
+                    {selected.source === 'mob' ? 'La Bàn Cổ Ngữ (Chặng 2)' : 'Boss Chốt Tầng (Chặng 3)'} tại{' '}
+                    <strong>Tầng {selected.floor}</strong> rồi nhặt vật phẩm rơi trên sàn để mở khóa bí kíp này!
                   </p>
                 )}
               </div>

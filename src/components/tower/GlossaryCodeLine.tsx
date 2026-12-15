@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { assetUrl } from '../../assets/assetManifest';
 import { PYTHON_GLOSSARY, tokenizeCodeForGlossary, type GlossaryEntry } from '../../data/tower/glossary';
 
 interface GlossaryCodeLineProps {
@@ -18,8 +19,8 @@ interface ActivePopupState {
 }
 
 /**
- * Renders Python code where known Python 10 keywords/operators open a concise
- * 1–2 line Fantasy Glossary Popup on mouse hover (desktop) or tap-hold/focus.
+ * Renders Python code where Python 10 keywords/operators open a complete Fantasy Glossary Popup
+ * inside ui_panel_square_card.png on BOTH Hover (PC) and Tap/Focus (Mobile).
  */
 export function GlossaryCodeLine({
   code,
@@ -37,6 +38,13 @@ export function GlossaryCodeLine({
     };
   }, []);
 
+  useEffect(() => {
+    if (!popup) return;
+    const dismiss = () => setPopup(null);
+    window.addEventListener('scroll', dismiss, true);
+    return () => window.removeEventListener('scroll', dismiss, true);
+  }, [popup]);
+
   const openForElement = (key: string, el: HTMLElement) => {
     const entry = PYTHON_GLOSSARY[key];
     if (!entry) return;
@@ -45,8 +53,8 @@ export function GlossaryCodeLine({
       closeTimerRef.current = null;
     }
     const rect = el.getBoundingClientRect();
-    const clampedX = Math.max(150, Math.min(window.innerWidth - 150, rect.left + rect.width / 2));
-    const preferAbove = rect.top > 165;
+    const clampedX = Math.max(152, Math.min(window.innerWidth - 152, rect.left + rect.width / 2));
+    const preferAbove = rect.top > 185;
     const y = preferAbove ? rect.top - 10 : rect.bottom + 10;
     setPopup({ entry, x: clampedX, y, preferAbove });
   };
@@ -78,6 +86,18 @@ export function GlossaryCodeLine({
             onMouseLeave={scheduleClose}
             onFocus={focusable ? (e) => openForElement(key, e.currentTarget) : undefined}
             onBlur={focusable ? scheduleClose : undefined}
+            onClick={
+              focusable
+                ? (e) => {
+                    e.stopPropagation();
+                    if (popup?.entry.term === PYTHON_GLOSSARY[key]?.term) {
+                      setPopup(null);
+                    } else {
+                      openForElement(key, e.currentTarget);
+                    }
+                  }
+                : undefined
+            }
             tabIndex={focusable ? 0 : undefined}
             className={`cursor-help rounded-xs underline decoration-dotted decoration-2 underline-offset-3 transition-colors ${kwClass}`}
           >
@@ -89,26 +109,34 @@ export function GlossaryCodeLine({
       {popup && (
         <span
           role="tooltip"
-          className="pointer-events-none fixed z-[80] w-[284px] -translate-x-1/2 rounded-xl border-2 border-[#C88F2B] bg-[#1E2538]/96 p-3 text-left shadow-[0_14px_34px_rgba(10,16,30,0.68)]"
+          className="pointer-events-none fixed z-[85] w-[292px] p-5 text-left"
           style={{
             left: `${popup.x}px`,
             top: `${popup.y}px`,
             transform: popup.preferAbove ? 'translate(-50%, -100%)' : 'translate(-50%, 0)',
           }}
         >
-          <span className="flex items-center justify-between gap-2">
-            <span className="font-code text-xs font-extrabold text-[#F7C95C]">
-              {popup.entry.term}
+          <img
+            src={assetUrl('uiPanelSquareCard')}
+            alt=""
+            draggable={false}
+            className="pointer-events-none absolute inset-0 h-full w-full object-fill drop-shadow-[0_14px_34px_rgba(10,16,30,0.75)]"
+          />
+          <span className="relative z-10 block">
+            <span className="flex items-center justify-between gap-2">
+              <span className="font-code text-xs font-extrabold text-[#F7C95C]">
+                {popup.entry.term}
+              </span>
+              <span className="rounded bg-[#135D96] px-1.5 py-0.5 text-[10px] font-bold text-[#FFFFFF]">
+                {popup.entry.title}
+              </span>
             </span>
-            <span className="rounded bg-[#135D96] px-1.5 py-0.5 text-[10px] font-bold text-[#FFFFFF]">
-              {popup.entry.title}
+            <span className="mt-1.5 block font-sans text-xs leading-relaxed font-medium text-[#FFF8E7]">
+              {popup.entry.summary}
             </span>
-          </span>
-          <span className="mt-1.5 block font-sans text-xs leading-relaxed font-medium text-[#FFF8E7]">
-            {popup.entry.summary}
-          </span>
-          <span className="mt-1.5 block rounded-lg border border-[#334155] bg-[#0F172A] px-2 py-1 font-code text-[11px] text-[#34D399]">
-            {popup.entry.example}
+            <span className="mt-1.5 block rounded-lg border border-[#334155] bg-[#0F172A]/95 px-2 py-1 font-code text-[11px] text-[#34D399]">
+              {popup.entry.example}
+            </span>
           </span>
         </span>
       )}

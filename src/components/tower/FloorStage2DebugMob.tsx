@@ -2,14 +2,25 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { assetUrl, type LoadedAssetMap } from '../../assets/assetManifest';
 import { TOWER_RELICS, type TowerRelicSpec } from '../../data/tower/relics';
-import type { FloorV4ActionSpec, Stage2DebugLine } from '../../data/tower/towerV4Data';
+import type { FloorV4ActionSpec } from '../../data/tower/towerV4Data';
+import {
+  buildStage2CompassGears,
+  getZoneBgKey,
+  getZoneSceneTitle,
+} from '../../data/tower/towerV5Enhancements';
 import type { TowerFloorSpec } from '../../data/tower/types';
 import { executePythonScript } from '../../engine/pythonRunner';
 import { soundFx } from '../../game/soundFx';
-import { ArenaCanvas, type ArenaCanvasHandle } from '../ArenaCanvas';
+import {
+  CodeNotePopover,
+  FantasyButton,
+  FantasyHudPlaque,
+  FantasyPillBox,
+} from './FantasyUiKit';
 import { FloorLootLayer } from './FloorLootLayer';
 import { GlossaryCodeLine } from './GlossaryCodeLine';
 import { GuidedPointerOverlay } from './GuidedPointerOverlay';
+import { StageVictoryModal } from './StageVictoryModal';
 
 interface FloorStage2DebugMobProps {
   floor: TowerFloorSpec;
@@ -30,14 +41,12 @@ interface FloorStage2DebugMobProps {
   onBackMap: () => void;
 }
 
-const MAX_PLAYER_HP = 100;
-const MAX_MOB_HP = 60;
+const DIR_LABEL = ['Bắc', 'Đông', 'Nam', 'Tây'] as const;
 
 export function FloorStage2DebugMob({
   floor,
   v4Spec,
   mobRelic,
-  assets,
   reducedMotion,
   collectedRelicCount,
   showGuidedOnboarding,
@@ -51,471 +60,488 @@ export function FloorStage2DebugMob({
   onSkipOnboarding,
   onBackMap,
 }: FloorStage2DebugMobProps) {
-  const arenaRef = useRef<ArenaCanvasHandle | null>(null);
-  const shieldTimerRef = useRef<number | null>(null);
-
   const stage2 = v4Spec.stage2;
-  const bugLines = useMemo(
-    () => stage2.lines.filter((ln) => ln.editable && ln.correct),
-    [stage2.lines]
-  );
+  const zoneBgKey = getZoneBgKey(floor.floor);
+  const zoneTitle = getZoneSceneTitle(floor.floor);
+  const gears = useMemo(() => buildStage2CompassGears(floor.floor), [floor.floor]);
 
-  const [playerHp, setPlayerHp] = useState(MAX_PLAYER_HP);
-  const [mobHp, setMobHp] = useState(MAX_MOB_HP);
-  const [fixedMap, setFixedMap] = useState<Record<number, string>>({});
-  const [selectedLineNo, setSelectedLineNo] = useState<number | null>(null);
-  const [shieldAvailable, setShieldAvailable] = useState(true);
-  const [shieldFxActive, setShieldFxActive] = useState(false);
-  const [mistakes, setMistakes] = useState(0);
-  const [hintOpen, setHintOpen] = useState(false);
-  const [feedback, setFeedback] = useState<{ tone: 'ok' | 'shield' | 'err'; text: string } | null>(
-    null
+  const [activeGearIdx, setActiveGearIdx] = useState(0);
+  // Cumulative degrees per gear so rotation smoothly goes clockwise without snapping backward across 360->0
+  const [rotDegs, setRotDegs] = useState<number[]>(() => gears.map((g) => g.initialDir * 90));
+  const [gearStates, setGearStates] = useState<Array<'idle' | 'ok' | 'err'>>(() =>
+    gears.map(() => 'idle')
   );
-  const [mobDefeated, setMobDefeated] = useState(false);
-  const [verifiedStdout, setVerifiedStdout] = useState<string | null>(null);
+  const [wrongAttempts, setWrongAttempts] = useState(0);
+  const [feedbackTip, setFeedbackTip] = useState<string | null>(null);
+  const [victoryOpen, setVictoryOpen] = useState(false);
   const [awardedStars, setAwardedStars] = useState(earnedStars);
   const [droppedRelics, setDroppedRelics] = useState<TowerRelicSpec[]>([]);
-
-  const clearShieldTimer = useCallback(() => {
-    if (shieldTimerRef.current !== null) {
-      window.clearTimeout(shieldTimerRef.current);
-      shieldTimerRef.current = null;
-    }
-  }, []);
+  const [hasRotatedOnce, setHasRotatedOnce] = useState(false);
 
   const earnedStarsRef = useRef(earnedStars);
   earnedStarsRef.current = earnedStars;
-
-  const resetStage = useCallback(() => {
-    clearShieldTimer();
-    setPlayerHp(MAX_PLAYER_HP);
-    setMobHp(MAX_MOB_HP);
-    setFixedMap({});
-    setSelectedLineNo(null);
-    setShieldAvailable(true);
-    setShieldFxActive(false);
-    setMistakes(0);
-    setHintOpen(false);
-    setFeedback(null);
-    setMobDefeated(false);
-    setVerifiedStdout(null);
-    setAwardedStars(earnedStarsRef.current);
-    setDroppedRelics([]);
-    arenaRef.current?.resetVisuals();
-    arenaRef.current?.setPoses('focus', 'idle');
-  }, [clearShieldTimer]);
 
   useEffect(() => {
     setAwardedStars((prev) => Math.max(prev, earnedStars));
   }, [earnedStars]);
 
+  const resetStage = useCallback(() => {
+    setActiveGearIdx(0);
+    setRotDegs(gears.map((g) => g.initialDir * 90));
+    setGearStates(gears.map(() => 'idle'));
+    setWrongAttempts(0);
+    setFeedbackTip(null);
+    setVictoryOpen(false);
+    setAwardedStars(earnedStarsRef.current);
+    setDroppedRelics([]);
+    setHasRotatedOnce(false);
+  }, [gears]);
+
   useEffect(() => {
     resetStage();
-    return () => clearShieldTimer();
-  }, [floor.floor, resetStage, clearShieldTimer]);
+  }, [floor.floor, resetStage]);
 
-  const firstUnfixedLineNo = useMemo(() => {
-    const found = bugLines.find((ln) => !fixedMap[ln.lineNo]);
-    return found?.lineNo ?? null;
-  }, [bugLines, fixedMap]);
+  const activeGear = gears[activeGearIdx] ?? gears[0];
+  const activeDeg = rotDegs[activeGearIdx] ?? 0;
+  const activeDir = (((Math.round(activeDeg / 90) % 4) + 4) % 4) as 0 | 1 | 2 | 3;
+  const activeState = gearStates[activeGearIdx] ?? 'idle';
 
-  const handlePickOption = (line: Stage2DebugLine, option: string) => {
-    if (mobDefeated) return;
+  const rotateActiveBy90 = () => {
+    if (victoryOpen) return;
+    soundFx.playCompassClick();
+    setHasRotatedOnce(true);
+    setRotDegs((prev) => prev.map((d, i) => (i === activeGearIdx ? d + 90 : d)));
+    setGearStates((prev) => prev.map((st, i) => (i === activeGearIdx ? 'idle' : st)));
+    setFeedbackTip(null);
+  };
 
-    if (option === line.correct) {
-      const nextFixed = { ...fixedMap, [line.lineNo]: option };
-      setFixedMap(nextFixed);
-      setSelectedLineNo(null);
+  const rotateActiveToDir = (targetDir: 0 | 1 | 2 | 3) => {
+    if (victoryOpen) return;
+    const diff = (targetDir - activeDir + 4) % 4;
+    if (diff === 0) return;
+    soundFx.playCompassClick();
+    setHasRotatedOnce(true);
+    setRotDegs((prev) => prev.map((d, i) => (i === activeGearIdx ? d + diff * 90 : d)));
+    setGearStates((prev) => prev.map((st, i) => (i === activeGearIdx ? 'idle' : st)));
+    setFeedbackTip(null);
+  };
 
-      const fixedCount = bugLines.filter((b) => Boolean(nextFixed[b.lineNo])).length;
-      const remaining = Math.max(0, bugLines.length - fixedCount);
-      const nextMobHp =
-        remaining === 0 ? 0 : Math.max(10, Math.round((MAX_MOB_HP * remaining) / bugLines.length));
+  const handleApproveAll = () => {
+    if (victoryOpen) return;
 
-      setMobHp(nextMobHp);
-      soundFx.playTargetHit();
-      arenaRef.current?.triggerQuizShotFx(true);
+    const nextStates: Array<'idle' | 'ok' | 'err'> = gears.map((g, idx) => {
+      const deg = rotDegs[idx] ?? 0;
+      const dir = (((Math.round(deg / 90) % 4) + 4) % 4) as 0 | 1 | 2 | 3;
+      return dir === g.correctDir ? 'ok' : 'err';
+    });
+    setGearStates(nextStates);
 
-      if (remaining === 0) {
-        // Verify full corrected Python script safely in try/catch
-        const fullCode = stage2.lines.map((ln) => nextFixed[ln.lineNo] ?? ln.text).join('\n');
-        let stdoutText = stage2.expectedStdout;
-        try {
-          const execRes = executePythonScript(fullCode, {
-            stdinLines: stage2.stdinLines,
-            maxSteps: 600,
-          });
-          if (execRes.status === 'OK') {
-            stdoutText = execRes.stdout.trim() || stage2.expectedStdout;
-          }
-        } catch {
-          // Graceful fallback so Mob victory can never freeze
-        }
-
-        const stars = mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
-        setVerifiedStdout(stdoutText);
-        setMobDefeated(true);
-        setAwardedStars((prev) => Math.max(prev, stars));
-        setFeedback({
-          tone: 'ok',
-          text: `Hạ gục ${floor.mobName}! Mạch chạy ra "${stdoutText.replace(/\n/g, ' | ')}". Nhặt Cổ Ngữ rơi trên sàn!`,
-        });
-        arenaRef.current?.setPoses('victory', 'crash');
-        soundFx.playStarEarned();
-        // Drop Stage 2 Relic scattered onto the arena stone floor!
-        setDroppedRelics([mobRelic]);
-        onStageComplete(stars);
-      } else {
-        setFeedback({
-          tone: 'ok',
-          text: `Bắn trúng ${floor.mobName}! Còn ${remaining} dòng đỏ cần sửa.`,
-        });
-      }
+    const firstWrongIdx = nextStates.findIndex((s) => s === 'err');
+    if (firstWrongIdx >= 0) {
+      setWrongAttempts((w) => w + 1);
+      setActiveGearIdx(firstWrongIdx);
+      setFeedbackTip(gears[firstWrongIdx].fixTip);
+      soundFx.playStoneFallReject();
       return;
     }
 
-    // Wrong option chosen
-    setMistakes((m) => m + 1);
-    if (shieldAvailable) {
-      setShieldAvailable(false);
-      setShieldFxActive(true);
-      clearShieldTimer();
-      shieldTimerRef.current = window.setTimeout(() => {
-        setShieldFxActive(false);
-      }, 1250);
-      soundFx.playNearMiss();
-      arenaRef.current?.triggerNearMissFx();
-      setFeedback({
-        tone: 'shield',
-        text: `Khiên Pha Lê đỡ đòn (0 sát thương)! Gợi ý: ${line.fixTip || stage2.hint}`,
-      });
-    } else {
-      // Never drops below 10 HP so student can always finish learning without soft-lock
-      setPlayerHp((hp) => Math.max(10, hp - 15));
-      soundFx.playTimeoutOrCrash();
-      arenaRef.current?.triggerQuizShotFx(false);
-      setFeedback({
-        tone: 'err',
-        text: `Sai rồi (-15 HP)! ${line.fixTip || stage2.hint}`,
-      });
+    // All gears match! Verify full corrected Python script safely in try/catch
+    const selectedByLine = new Map<number, string>();
+    gears.forEach((g, idx) => {
+      const dir = (((Math.round((rotDegs[idx] ?? 0) / 90) % 4) + 4) % 4) as 0 | 1 | 2 | 3;
+      selectedByLine.set(g.lineNo, g.options[dir]);
+    });
+    const fullCode = stage2.lines.map((ln) => selectedByLine.get(ln.lineNo) ?? ln.text).join('\n');
+    try {
+      executePythonScript(fullCode, { stdinLines: stage2.stdinLines, maxSteps: 600 });
+    } catch {
+      // Safe guard so completion never freezes
     }
+
+    const stars = wrongAttempts === 0 ? 3 : wrongAttempts <= 2 ? 2 : 1;
+    setAwardedStars((prev) => Math.max(prev, stars));
+    setFeedbackTip(null);
+    setDroppedRelics([mobRelic]);
+    onStageComplete(stars);
+    setVictoryOpen(true);
   };
 
-  // Floor 1 Interactive Hands-on Guided Pointer
+  const activeRingKey =
+    activeState === 'ok'
+      ? 'propCompassRingGreen'
+      : activeState === 'err'
+      ? 'propCompassRingRed'
+      : 'propCompassRing';
+
+  // Floor 1 Guided Pointer
   let guideTarget: string | null = null;
   let guideLabel = '';
   let guideStepText = '';
-  if (showGuidedOnboarding && floor.floor === 1 && !mobDefeated) {
-    if (selectedLineNo === null && firstUnfixedLineNo !== null) {
-      guideTarget = 'debug-red-line';
-      guideLabel = 'Chạm dòng đỏ bị lỗi';
+  if (showGuidedOnboarding && floor.floor === 1 && !victoryOpen) {
+    if (!hasRotatedOnce) {
+      guideTarget = 'compass-wheel';
+      guideLabel = 'Chạm xoay la bàn chọn mã!';
       guideStepText = 'Bước 1/2';
-    } else if (selectedLineNo !== null) {
-      guideTarget = 'debug-fix-strip';
-      guideLabel = 'Chọn dòng code chuẩn!';
+    } else {
+      guideTarget = 'compass-approve-btn';
+      guideLabel = 'Bấm CHẤP THUẬN kiểm tra';
       guideStepText = 'Bước 2/2';
     }
   }
 
   return (
-    <div className="flex min-h-[100dvh] w-full flex-col bg-[#141A29] text-[#FFF8E7]">
-      {/* Top Fantasy Sanctum Arena + Scattered Floor Loot Layer */}
-      <section className="relative h-[176px] w-full shrink-0 border-b-2 border-[#C88F2B] sm:h-[208px]">
-        <ArenaCanvas
-          ref={arenaRef}
-          assets={assets}
-          bgAssetKey="towerChamberBg"
-          reducedMotion={reducedMotion}
-          playerAuraActive={mobDefeated}
-          botBossActive={false}
-          nearMissShieldActive={shieldFxActive}
-          telegraphActive={false}
-          gateHighlight={mobDefeated ? 'player' : shieldFxActive ? 'slow' : 'neutral'}
+    <div className="relative flex min-h-[100dvh] w-full flex-col overflow-x-clip bg-[#141A29] text-[#FFF8E7]">
+      {/* Fullscreen Zone Fantasy Background (NO combat arena strip in Stage 2!) */}
+      <div className="pointer-events-none fixed inset-0 z-0">
+        <img
+          src={assetUrl(zoneBgKey)}
+          alt=""
+          draggable={false}
+          className="h-full w-full object-cover"
         />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0F172A]/55 via-[#0F172A]/25 to-[#0F172A]/72" />
+      </div>
 
-        {/* Scattered Collectible Relic drops on stone floor (click or 10s -> 5 blinks -> auto-bag) */}
+      {/* Full-viewport Floor Relic Drop Layer: lands on lower stone floor (82-88%) and flies straight into top-right Bag (5%) */}
+      <div className="pointer-events-none fixed inset-0 z-[62]">
         <FloorLootLayer
           drops={droppedRelics}
           reducedMotion={reducedMotion}
+          landYRange={[82, 88]}
+          flyTargetY={5}
           onCollect={onCollectRelic}
         />
+      </div>
 
-        {/* Overlay Combat HUD */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 pt-2.5 sm:px-5">
-          {/* Back + Player HP */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onBackMap}
-              className="pointer-events-auto min-h-[44px] cursor-pointer rounded-xl border-2 border-[#C88F2B]/80 bg-[#1E2538]/92 px-3 font-code text-xs font-bold text-[#FFF8E7] hover:border-[#F7C95C] hover:text-[#F7C95C]"
-            >
-              ← Bản đồ
-            </button>
-            <div className="rounded-xl border border-[#334155] bg-[#1E2538]/90 px-2.5 py-1.5">
-              <div className="h-2 w-16 overflow-hidden rounded-full bg-[#0F172A] sm:w-24">
-                <motion.div
-                  className="h-full w-full origin-left rounded-full bg-[#22D3EE]"
-                  animate={{ scaleX: playerHp / MAX_PLAYER_HP }}
-                  transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 250, damping: 26 }}
-                />
-              </div>
-              <div className="mt-0.5 flex items-center gap-1.5 font-code text-[10px] font-bold">
-                <span className="text-[#38BDF8]">HP {playerHp}</span>
-                <span className={shieldAvailable ? 'text-[#F7C95C]' : 'text-[#64748B]'}>
-                  {shieldAvailable ? '· Khiên Sẵn' : '· Đã đỡ'}
-                </span>
-              </div>
-            </div>
-          </div>
+      {/* Top Fantasy HUD Bar */}
+      <header className="relative z-20 mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-3 pt-3 sm:px-5">
+        <FantasyButton variant="wood" onClick={onBackMap} className="min-w-[104px]">
+          ← Bản đồ
+        </FantasyButton>
 
-          {/* Center Stage Switcher + Mob Name */}
-          <div className="pointer-events-auto hidden flex-col items-center gap-1 sm:flex">
-            <div className="flex items-center gap-1 rounded-xl border border-[#C88F2B]/70 bg-[#1E2538]/92 p-1">
-              <button
-                type="button"
-                onClick={() => onSwitchStage(1)}
-                className="min-h-[32px] cursor-pointer rounded-lg px-2.5 font-code text-[11px] font-bold text-[#D6CBB8] hover:text-[#FFF8E7]"
-              >
-                1. Lắp khối
-              </button>
-              <span className="rounded-lg bg-[#F4B942] px-2.5 py-1 font-code text-[11px] font-black text-[#2B1B10]">
-                2. {floor.mobName}
+        <FantasyHudPlaque className="px-4">
+          <button
+            type="button"
+            onClick={() => onSwitchStage(1)}
+            className="min-h-[44px] cursor-pointer rounded-md px-2 font-code text-[11px] font-bold text-[#D6CBB8] hover:text-[#FFF8E7]"
+          >
+            1. Phiến đá
+          </button>
+          <span className="rounded-md bg-[#F4B942] px-2 py-0.5 font-code text-[11px] font-black text-[#2B1B10]">
+            2. La bàn
+          </span>
+          <button
+            type="button"
+            disabled={!canJumpStage3 && !victoryOpen}
+            onClick={() => onSwitchStage(3)}
+            className="min-h-[44px] cursor-pointer rounded-md px-2 font-code text-[11px] font-bold text-[#D6CBB8] hover:text-[#FFF8E7] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            3. Boss
+          </button>
+        </FantasyHudPlaque>
+
+        <FantasyButton variant="wood" onClick={onOpenBag} className="min-w-[96px]">
+          <img src={assetUrl('relicPrismChest')} alt="" className="h-5 w-5 object-contain" />
+          <span>
+            {collectedRelicCount}/{TOWER_RELICS.length}
+          </span>
+        </FantasyButton>
+      </header>
+
+      {/* Main Vertical Flow (Optimized for BOTH 375px Mobile Portrait & Desktop 1280px!) */}
+      <main className="relative z-10 mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-between gap-3 px-3 py-2.5 sm:px-5">
+        {/* Quest Scroll (prop_quest_scroll.png) — text strictly padded 20% clear of wooden rollers! */}
+        <section className="relative flex min-h-[118px] w-full max-w-[540px] items-center justify-center px-[20%] py-5 text-center text-[#2B1B10] sm:min-h-[132px] sm:py-6">
+          <img
+            src={assetUrl('propQuestScroll')}
+            alt=""
+            draggable={false}
+            className="pointer-events-none absolute inset-0 h-full w-full object-fill drop-shadow-[0_10px_24px_rgba(0,0,0,0.55)]"
+          />
+          <div className="relative z-10 flex w-full flex-col items-center gap-1">
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              <span className="rounded bg-[#135D96] px-1.5 py-0.5 font-code text-[10px] font-bold text-[#FFFFFF]">
+                T{floor.floor} · {zoneTitle}
               </span>
-              <button
-                type="button"
-                disabled={!canJumpStage3 && !mobDefeated}
-                onClick={() => onSwitchStage(3)}
-                className="min-h-[32px] cursor-pointer rounded-lg px-2.5 font-code text-[11px] font-bold text-[#D6CBB8] hover:text-[#FFF8E7] disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                3. Boss
-              </button>
-            </div>
-          </div>
-
-          {/* Mob HP + Relic Bag (Top-Right Target for Flying Floor Drops!) */}
-          <div className="flex items-center gap-2">
-            <div className="rounded-xl border border-[#334155] bg-[#1E2538]/90 px-2.5 py-1.5 text-right">
-              <div className="h-2 w-16 overflow-hidden rounded-full bg-[#0F172A] sm:w-24">
-                <motion.div
-                  className="h-full w-full origin-right rounded-full bg-[#FB7185]"
-                  animate={{ scaleX: mobHp / MAX_MOB_HP }}
-                  transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 250, damping: 26 }}
-                />
-              </div>
-              <div className="mt-0.5 font-code text-[10px] font-bold text-[#FDA4AF]">
-                QUÁI {mobHp}/{MAX_MOB_HP}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={onOpenBag}
-              className="pointer-events-auto flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border-2 border-[#C88F2B] bg-[#1E2538]/95 px-3 font-code text-xs font-bold text-[#F7C95C] shadow hover:border-[#F7C95C]"
-            >
-              <img
-                src={assetUrl('relicPrismChest')}
-                alt="Túi Cổ Ngữ"
-                draggable={false}
-                className="h-5 w-5 object-contain"
+              <span className="font-code text-[11px] font-extrabold text-[#147249]">
+                Ra: {stage2.expectedStdout.replace(/\n/g, ' | ')}
+              </span>
+              <CodeNotePopover
+                title={`Cuộn Đề · Dòng ${activeGear?.lineNo ?? 1}`}
+                body={`${stage2.mission}. Gợi ý: ${stage2.hint}`}
+                sample={`Đoạn mã lỗi hiện tại: ${activeGear?.buggyText.trim() ?? ''}`}
+                triggerLabel="?"
               />
-              <span>
-                {collectedRelicCount}/{TOWER_RELICS.length}
-              </span>
-            </button>
+            </div>
+            <p className="text-xs leading-snug font-bold text-[#2B1B10] sm:text-sm">
+              Dòng {activeGear?.lineNo}:{' '}
+              <span className="font-code text-[#B53024]">{activeGear?.buggyText.trim()}</span>
+            </p>
           </div>
-        </div>
-      </section>
-
-      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-3 px-3 py-3 sm:px-5">
-        {/* Minimal 1-line Parchment Mission Strip */}
-        <section className="rounded-2xl border-2 border-[#C88F2B] bg-[#FFF8E7] px-3.5 py-2.5 text-[#2B1B10] shadow">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-lg bg-[#B53024] px-2.5 py-1 font-code text-xs font-bold text-[#FFFFFF]">
-                Tầng {floor.floor} · Chặng 2
-              </span>
-              <span className="text-sm font-bold text-[#2B1B10]">{stage2.mission}</span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-0.5">
-                {[1, 2, 3].map((n) => (
-                  <img
-                    key={n}
-                    src={assetUrl(n <= awardedStars ? 'iconStarFilled' : 'iconStarEmpty')}
-                    alt=""
-                    draggable={false}
-                    className="h-5 w-5 object-contain"
-                  />
-                ))}
-              </span>
-              <button
-                type="button"
-                onClick={() => setHintOpen((v) => !v)}
-                className="flex min-h-[40px] cursor-pointer items-center gap-1 rounded-xl border-2 border-[#C88F2B] bg-[#FFFFFF] px-2.5 font-code text-xs font-bold text-[#2B1B10] hover:bg-[#FEF3C7]"
-              >
-                <img src={assetUrl('iconHint')} alt="" className="h-4 w-4 object-contain" />
-                <span>Gợi ý</span>
-              </button>
-            </div>
-          </div>
-
-          {hintOpen && (
-            <div className="mt-2 rounded-xl border border-[#C88F2B]/70 bg-[#FEF3C7] px-3 py-1.5 text-xs font-semibold text-[#5A3E2B]">
-              {stage2.hint}
-            </div>
-          )}
         </section>
 
-        {/* Interactive Dark Code Circuit Board */}
-        <section className="flex flex-1 flex-col gap-2 rounded-2xl border-2 border-[#334155] bg-[#0F172A] p-3.5 shadow-inner">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-code text-xs font-bold text-[#F7C95C]">
-              MẠCH CODE BỊ QUÁI PHÁ (Chạm vào dòng đỏ để sửa · Rê chuột xem từ khóa)
-            </span>
-            {stage2.stdinLines && stage2.stdinLines.length > 0 && (
-              <span className="rounded-md bg-[#1E2538] px-2 py-0.5 font-code text-[11px] text-[#38BDF8]">
-                input: {stage2.stdinLines.join(', ')}
-              </span>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-2">
-            {stage2.lines.map((line) => {
-              const isBug = Boolean(line.editable && line.correct);
-              const fixedText = fixedMap[line.lineNo];
-              const isFixed = Boolean(fixedText);
-              const isSelected = selectedLineNo === line.lineNo;
-              const isFirstUnfixed = line.lineNo === firstUnfixedLineNo;
-
-              if (!isBug) {
-                return (
-                  <div
-                    key={line.lineNo}
-                    className="flex items-center gap-3 rounded-xl border border-[#1E293B] bg-[#131C31] px-3 py-2.5 font-code text-sm text-[#E2E8F0]"
-                  >
-                    <span className="w-5 text-right text-xs text-[#64748B]">{line.lineNo}</span>
-                    <GlossaryCodeLine code={line.text} tone="dark" />
-                  </div>
-                );
-              }
-
-              if (isFixed) {
-                return (
-                  <div
-                    key={line.lineNo}
-                    className="flex items-center justify-between gap-3 rounded-xl border-2 border-[#34D399]/70 bg-[#147249]/25 px-3 py-2.5 font-code text-sm text-[#A7F3D0]"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="w-5 text-right text-xs text-[#34D399]">{line.lineNo}</span>
-                      <GlossaryCodeLine code={fixedText} tone="dark" />
-                    </div>
-                    <span className="shrink-0 rounded-md bg-[#147249] px-2 py-0.5 text-[10px] font-bold text-[#FFFFFF]">
-                      Đã sửa
-                    </span>
-                  </div>
-                );
-              }
-
+        {/* Multi-Gear Selector Strip (when floor has 2+ compass gears) */}
+        {gears.length > 1 && (
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {gears.map((g, idx) => {
+              const st = gearStates[idx];
+              const isCur = idx === activeGearIdx;
               return (
-                <div key={line.lineNo} className="flex flex-col gap-1.5">
-                  <button
-                    type="button"
-                    data-guide-target={isFirstUnfixed ? 'debug-red-line' : undefined}
-                    onClick={() =>
-                      setSelectedLineNo((cur) => (cur === line.lineNo ? null : line.lineNo))
-                    }
-                    className={`flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-3 rounded-xl border-2 px-3 py-2.5 text-left font-code text-sm transition ${
-                      isSelected
-                        ? 'border-[#F7C95C] bg-[#6B0B24] text-[#FFF8E7] shadow-[0_0_20px_rgba(251,113,133,0.4)]'
-                        : 'border-[#FB7185] bg-[#4C0519] text-[#FECDD3] hover:bg-[#5E0A21]'
+                <FantasyPillBox
+                  key={g.lineNo}
+                  active={isCur}
+                  tone={st === 'ok' ? 'ok' : st === 'err' ? 'err' : 'default'}
+                  onClick={() => setActiveGearIdx(idx)}
+                  className="min-w-[116px]"
+                >
+                  <span
+                    className={`font-code text-xs font-extrabold ${
+                      st === 'ok'
+                        ? 'text-[#34D399]'
+                        : st === 'err'
+                        ? 'text-[#FDA4AF]'
+                        : isCur
+                        ? 'text-[#F7C95C]'
+                        : 'text-[#D6CBB8]'
                     }`}
                   >
-                    <div className="flex items-center gap-3">
-                      <span className="w-5 text-right text-xs font-bold text-[#FDA4AF]">
-                        {line.lineNo}
-                      </span>
-                      <GlossaryCodeLine code={line.text} tone="dark" focusable={false} />
-                    </div>
-                    <span className="shrink-0 rounded-md bg-[#FB7185] px-2 py-0.5 text-[10px] font-black text-[#2B1B10]">
-                      {isSelected ? 'Chọn đáp án ↓' : 'Chạm sửa'}
-                    </span>
-                  </button>
-
-                  {/* 3-Option Rune Fix Strip */}
-                  {isSelected && line.options && (
-                    <div
-                      data-guide-target="debug-fix-strip"
-                      className="grid grid-cols-1 gap-2 rounded-xl border-2 border-[#C88F2B] bg-[#1E2538] p-2.5 sm:grid-cols-3"
-                    >
-                      {line.options.map((opt, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => handlePickOption(line, opt)}
-                          className="flex min-h-[46px] cursor-pointer items-center justify-center rounded-xl border-2 border-[#334155] bg-[#0F172A] px-3 py-2 font-code text-xs font-bold text-[#FFF8E7] transition hover:border-[#F7C95C] hover:bg-[#28334E] sm:text-sm"
-                        >
-                          <GlossaryCodeLine code={opt.trim()} tone="dark" interactive={false} />
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                    La bàn {idx + 1} (D{g.lineNo})
+                  </span>
+                </FantasyPillBox>
               );
             })}
           </div>
-        </section>
+        )}
 
-        {/* Feedback + Victory Action Footer */}
-        <footer className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border-2 border-[#334155] bg-[#1E2538] px-3.5 py-2.5">
-          <div className="min-w-0 flex-1 text-xs font-semibold">
-            {feedback ? (
-              <span
-                className={
-                  feedback.tone === 'ok'
-                    ? 'text-[#34D399]'
-                    : feedback.tone === 'shield'
-                    ? 'text-[#F7C95C]'
-                    : 'text-[#FDA4AF]'
-                }
+        {/* 4-Way Enchanted Compass Arena (Responsive N / W-Wheel-E / S grid — ZERO overlap on 375px!) */}
+        {activeGear && (
+          <section className="flex w-full max-w-[680px] flex-col items-center gap-2">
+            {/* NORTH Option (dir = 0) */}
+            <div className="flex justify-center">
+              <FantasyPillBox
+                active={activeDir === 0}
+                tone={activeDir === 0 && activeState !== 'idle' ? activeState : 'default'}
+                onClick={() => rotateActiveToDir(0)}
+                className="min-w-[148px] max-w-[300px] px-3"
               >
-                {feedback.text}
-              </span>
-            ) : (
-              <span className="text-[#D6CBB8]">
-                Đầu ra mục tiêu:{' '}
-                <strong className="font-code text-[#34D399]">
-                  {stage2.expectedStdout.replace(/\n/g, ' | ')}
-                </strong>
-              </span>
-            )}
-          </div>
+                <span
+                  className={`font-code text-xs font-extrabold ${
+                    activeDir === 0 ? 'text-[#F7C95C]' : 'text-[#94A3B8]'
+                  }`}
+                >
+                  <span className="sm:hidden">{DIR_LABEL[0]}</span>
+                  <span className="hidden sm:inline">
+                    {activeDir === 0 ? (
+                      <GlossaryCodeLine
+                        code={activeGear.options[0].trim()}
+                        tone="dark"
+                        focusable={false}
+                      />
+                    ) : (
+                      `• ${DIR_LABEL[0]} •`
+                    )}
+                  </span>
+                </span>
+              </FantasyPillBox>
+            </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {mobDefeated && verifiedStdout && (
-              <span className="rounded-lg border border-[#34D399]/50 bg-[#147249]/25 px-2.5 py-1.5 font-code text-[11px] font-bold text-[#34D399]">
-                Ra: {verifiedStdout.replace(/\n/g, ' | ')}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={resetStage}
-              className="min-h-[44px] cursor-pointer rounded-xl border border-[#334155] bg-[#151B2B] px-3.5 font-code text-xs font-bold text-[#D6CBB8] hover:border-[#C88F2B] hover:text-[#FFF8E7]"
-            >
-              Làm lại
-            </button>
-            {mobDefeated && (
-              <button
+            {/* MIDDLE ROW: WEST (dir = 3) | 3-LAYER COMPASS RIG | EAST (dir = 1) */}
+            <div className="flex w-full items-center justify-center gap-1.5 sm:gap-4">
+              {/* WEST Option (dir = 3): compact direction pill on <sm mobile (full code shown in dedicated mobile plaque below), full code on sm:+ desktop */}
+              <div className="flex flex-1 justify-end">
+                <FantasyPillBox
+                  active={activeDir === 3}
+                  tone={activeDir === 3 && activeState !== 'idle' ? activeState : 'default'}
+                  onClick={() => rotateActiveToDir(3)}
+                  className="min-w-[72px] max-w-[210px] sm:min-w-[144px]"
+                >
+                  <span
+                    className={`font-code text-xs font-extrabold ${
+                      activeDir === 3 ? 'text-[#F7C95C]' : 'text-[#94A3B8]'
+                    }`}
+                  >
+                    <span className="sm:hidden">{DIR_LABEL[3]}</span>
+                    <span className="hidden sm:inline">
+                      {activeDir === 3 ? (
+                        <GlossaryCodeLine
+                          code={activeGear.options[3].trim()}
+                          tone="dark"
+                          focusable={false}
+                        />
+                      ) : (
+                        `• ${DIR_LABEL[3]} •`
+                      )}
+                    </span>
+                  </span>
+                </FantasyPillBox>
+              </div>
+
+              {/* 3-Layer Concentric Compass: z:15 Gear -> z:20 Glowing Ring -> z:25 Sapphire Needle ON TOP */}
+              <motion.button
                 type="button"
-                onClick={onNextStage}
-                className="min-h-[44px] cursor-pointer rounded-xl border-2 border-[#9A6816] bg-[#F4B942] px-4 font-code text-xs font-black tracking-wide text-[#2B1B10] shadow-[0_6px_18px_rgba(244,185,66,0.45)] transition hover:brightness-105"
+                data-guide-target="compass-wheel"
+                onClick={rotateActiveBy90}
+                aria-label="Xoay bánh răng la bàn 90 độ"
+                animate={
+                  activeState === 'err' && !reducedMotion
+                    ? { x: [0, -7, 7, -5, 5, 0] }
+                    : { x: 0 }
+                }
+                transition={{ duration: 0.36 }}
+                className="relative flex h-[168px] w-[168px] shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-[#F7C95C] sm:h-[224px] sm:w-[224px]"
               >
-                CHẶNG 3 · ĐẤU BOSS →
-              </button>
-            )}
+                {/* Layer 1 (z:15): Symmetrical Spinning Brass Gear */}
+                <motion.img
+                  src={assetUrl('propCompassGear')}
+                  alt=""
+                  draggable={false}
+                  initial={false}
+                  animate={{ rotate: activeDeg }}
+                  transition={
+                    reducedMotion
+                      ? { duration: 0.01 }
+                      : { type: 'spring', stiffness: 210, damping: 20 }
+                  }
+                  className="pointer-events-none absolute z-[15] h-[66%] w-[66%] object-contain"
+                />
+
+                {/* Layer 2 (z:20): Harmonized Ring (Gold / Emerald-Gold Đúng / Ruby-Gold Sai) */}
+                <img
+                  src={assetUrl(activeRingKey)}
+                  alt=""
+                  draggable={false}
+                  className="pointer-events-none relative z-[20] h-full w-full object-contain drop-shadow-[0_10px_22px_rgba(0,0,0,0.55)]"
+                />
+
+                {/* Layer 3 (z:25 TOP): Separated Sapphire Needle + Hub Cap ON TOP OF RING */}
+                <motion.img
+                  src={assetUrl('propCompassNeedle')}
+                  alt=""
+                  draggable={false}
+                  initial={false}
+                  animate={{ rotate: activeDeg }}
+                  transition={
+                    reducedMotion
+                      ? { duration: 0.01 }
+                      : { type: 'spring', stiffness: 210, damping: 20 }
+                  }
+                  className="pointer-events-none absolute z-[25] h-[72%] w-[72%] object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]"
+                />
+              </motion.button>
+
+              {/* EAST Option (dir = 1) */}
+              <div className="flex flex-1 justify-start">
+                <FantasyPillBox
+                  active={activeDir === 1}
+                  tone={activeDir === 1 && activeState !== 'idle' ? activeState : 'default'}
+                  onClick={() => rotateActiveToDir(1)}
+                  className="min-w-[72px] max-w-[210px] sm:min-w-[144px]"
+                >
+                  <span
+                    className={`font-code text-xs font-extrabold ${
+                      activeDir === 1 ? 'text-[#F7C95C]' : 'text-[#94A3B8]'
+                    }`}
+                  >
+                    <span className="sm:hidden">{DIR_LABEL[1]}</span>
+                    <span className="hidden sm:inline">
+                      {activeDir === 1 ? (
+                        <GlossaryCodeLine
+                          code={activeGear.options[1].trim()}
+                          tone="dark"
+                          focusable={false}
+                        />
+                      ) : (
+                        `• ${DIR_LABEL[1]} •`
+                      )}
+                    </span>
+                  </span>
+                </FantasyPillBox>
+              </div>
+            </div>
+
+            {/* SOUTH Option (dir = 2) */}
+            <div className="flex justify-center">
+              <FantasyPillBox
+                active={activeDir === 2}
+                tone={activeDir === 2 && activeState !== 'idle' ? activeState : 'default'}
+                onClick={() => rotateActiveToDir(2)}
+                className="min-w-[148px] max-w-[300px] px-3"
+              >
+                <span
+                  className={`font-code text-xs font-extrabold ${
+                    activeDir === 2 ? 'text-[#F7C95C]' : 'text-[#94A3B8]'
+                  }`}
+                >
+                  <span className="sm:hidden">{DIR_LABEL[2]}</span>
+                  <span className="hidden sm:inline">
+                    {activeDir === 2 ? (
+                      <GlossaryCodeLine
+                        code={activeGear.options[2].trim()}
+                        tone="dark"
+                        focusable={false}
+                      />
+                    ) : (
+                      `• ${DIR_LABEL[2]} •`
+                    )}
+                  </span>
+                </span>
+              </FantasyPillBox>
+            </div>
+
+            {/* Dedicated Mobile Portrait (<sm) Full-Width Active Code Plaque — ZERO horizontal overflow on 320px/375px! */}
+            <div className="mt-1 flex w-full justify-center sm:hidden">
+              <FantasyPillBox
+                active={true}
+                tone={activeState === 'idle' ? 'default' : activeState}
+                className="w-full max-w-[340px]"
+              >
+                <span className="font-code text-xs font-extrabold text-[#F7C95C]">
+                  [{DIR_LABEL[activeDir]}]{' '}
+                  <GlossaryCodeLine code={activeGear.options[activeDir].trim()} tone="dark" />
+                </span>
+              </FantasyPillBox>
+            </div>
+          </section>
+        )}
+
+        {/* Wrong Compass Feedback Strip (only when wrong) */}
+        {feedbackTip && (
+          <div className="rounded-xl border-2 border-[#FB7185] bg-[#4C0519]/92 px-3.5 py-1.5 text-center font-code text-xs font-bold text-[#FECDD3] shadow">
+            {feedbackTip}
           </div>
+        )}
+
+        {/* Bottom Fantasy Controls (clean clearance below South option!) */}
+        <footer className="flex flex-wrap items-center justify-center gap-3 pb-2">
+          <FantasyButton variant="wood" onClick={rotateActiveBy90} disabled={victoryOpen}>
+            XOAY +90°
+          </FantasyButton>
+          <FantasyButton
+            variant="gold"
+            guideTarget="compass-approve-btn"
+            onClick={handleApproveAll}
+            disabled={victoryOpen}
+            className="min-w-[164px]"
+          >
+            CHẤP THUẬN
+          </FantasyButton>
         </footer>
       </main>
+
+      {/* End-of-Stage Celebration Modal (Sequential 1->2->3 Star Light-Up + Earned Zone Relic!) */}
+      <StageVictoryModal
+        open={victoryOpen}
+        title="KHỚP LA BÀN CỔ NGỮ!"
+        subtitle={`Tầng ${floor.floor} · Chặng 2 hoàn thành`}
+        stars={awardedStars || 3}
+        earnedRelic={mobRelic}
+        collectedRelicCount={collectedRelicCount}
+        nextLabel="CHẶNG 3 · ĐẤU BOSS →"
+        reducedMotion={reducedMotion}
+        onReplay={resetStage}
+        onNext={onNextStage}
+        onOpenBag={onOpenBag}
+      />
 
       <GuidedPointerOverlay
         active={Boolean(guideTarget)}

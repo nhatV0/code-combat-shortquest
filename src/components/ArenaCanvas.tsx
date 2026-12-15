@@ -663,8 +663,8 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(funct
           dx = (g.W - dw) / 2;
         }
         ctx.drawImage(bg, dx, dy, dw, dh);
-        if (bgKey === 'towerChamberBg') {
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+        if (bgKey !== 'arenaStripBg') {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.18)';
           ctx.fillRect(0, 0, g.W, g.H);
         }
       } else {

@@ -160,6 +160,28 @@ class CyberSoundEngine {
     });
   }
 
+  playCompassClick(): void {
+    this.tone(360, 520, 0.055, 'triangle', 0.055, 0);
+    this.tone(680, 620, 0.04, 'sine', 0.03, 0.025);
+  }
+
+  playStoneScanTick(stepIdx = 0): void {
+    const base = 440 + Math.min(stepIdx, 6) * 65;
+    this.tone(base, base * 1.15, 0.12, 'sine', 0.055, 0);
+  }
+
+  playStoneFallReject(): void {
+    this.tone(240, 110, 0.24, 'sawtooth', 0.05, 0);
+    this.tone(160, 75, 0.22, 'triangle', 0.06, 0.09);
+  }
+
+  playStarPop(starIdx: number): void {
+    const notes = [523.25, 659.25, 880.0];
+    const f = notes[Math.max(0, Math.min(2, starIdx))];
+    this.tone(f, f * 1.04, 0.18, 'triangle', 0.08, 0);
+    this.tone(f * 1.5, f * 1.52, 0.16, 'sine', 0.05, 0.05);
+  }
+
   dispose(): void {
     if (this.ctx) {
       this.ctx.close().catch(() => {});

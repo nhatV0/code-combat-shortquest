@@ -43,7 +43,7 @@ export function App() {
   const [assets, setAssets] = useState<LoadedAssetMap>({});
   const [save, setSave] = useState<CodeCombatSaveV4>(() => loadSaveDataV4());
 
-  // Boot: preload all 45 Runtime Assets (?v=20261214d) & initialize shared Web Worker
+  // Boot: preload all 90 Runtime Assets (?v=20261215a) & initialize shared Web Worker
   useEffect(() => {
     let active = true;
     soundFx.setMuted(save.muted);
