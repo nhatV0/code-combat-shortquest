@@ -1,41 +1,42 @@
-# Code Combat — Vương Quốc Ma Pháp & Tháp Tân Thủ (`v5.0.0`)
+# Code Combat — Vương Quốc Ma Pháp & Tháp Tân Thủ (`v6.0.0`)
 
-Web Game EdTech luyện lập trình Python cho học sinh lớp 10 (Tin học 10 KNTT, Học kì 2 — Chủ đề 5: Bài 16 → Bài 28) kết hợp Đấu trường **ShortQuest 1v1**, mang giao diện **thuần Fantasy Vương quốc Ma Pháp kiểu Gunny**: từ **Cổng Đăng nhập Vương Quốc** vào **Bản đồ Thành phố 7 địa điểm** (2 Thành trì đã mở + 5 Cổng Dungeon xanh xoay sẵn sàng cho giải đấu), đến **Tháp Tân Thủ 13 tầng phiên bản `v5.0.0`** — đồng bộ 100% Fantasy từ sảnh chơi theo 4 vùng địa lý, giải đố Phiến Đá Cổ Ngữ, xoay La Bàn 4 Hướng 3 lớp, Đấu Boss Grimoire đến Màn hình Chúc Mừng thắp sáng sao & bộ **26 vật phẩm vẽ riêng nâng cấp chất liệu theo từng vùng**.
+Web Game EdTech luyện lập trình Python cho học sinh lớp 10 (Tin học 10 KNTT, Học kì 2 — Chủ đề 5: Bài 16 → Bài 28) kết hợp Đấu trường **ShortQuest 1v1**, mang giao diện **thuần Fantasy Vương quốc Ma Pháp kiểu Gunny**: từ **Cổng Đăng nhập Vương Quốc** vào **Bản đồ Thành phố 7 địa điểm** (2 Thành trì tĩnh + 5 Cổng Dungeon xanh xoay), đến **Tháp Tân Thủ 13 tầng phiên bản `v6.0.0`** với **Cột Luyện Tập Tân Thủ Fantasy**, **37 Từ khóa Python phân 7 bậc Tier `F → S` mở khóa qua 26 Vật phẩm**, **La bàn giải tuần tự `1 → 2`**, **bộ Web Font tiếng Việt chuẩn** và kiến trúc **`FantasySafeFrame` chống tràn text** trên cả PC lẫn điện thoại màn dọc (`375px`).
 
-## Điểm mới ở phiên bản `v5.0.0` (Tháp Tân Thủ Thuần Fantasy & Mobile Portrait)
-- **Xóa bố cục chia đôi — Chuyển đổi 4 Sảnh Chơi Động theo Tầng:**
-  - Bỏ hoàn toàn dải chiến đấu mỏng ở Chặng 1 & Chặng 2 để tập trung trọn màn hình vào cơ chế giải đố (toàn bộ trận đấu nhân vật/Boss tập trung trọn vẹn tại Chặng 3).
-  - Bối cảnh sảnh tự đổi theo hành trình leo tháp: **Vùng 1 — Làng** (`zone1_village_bg.webp`, Tầng 1–3) → **Vùng 2 — Cầu Đá** (`zone2_bridge_bg.webp`, Tầng 4–6) → **Vùng 3 — Cổng Tháp** (`zone3_gate_bg.webp`, Tầng 7–10) → **Vùng 4 — Lâu Đài** (`tower_chamber_bg.webp`, Tầng 11–13).
-- **Gameplay cốt truyện mới cho cả 3 Chặng & Tối ưu Điện thoại màn dọc (`375px`):**
-  - **Chặng 1 — Giải Đố Phiến Đá Cổ Ngữ (`FloorStage1Blocks.tsx`):** Lắp các khối cổ ngữ (`prop_rune_block_tile.png`) vào khung Phiến Đá (`prop_rune_tablet_frame.png`); **60/60** khối có chú thích code đầy đủ hiển thị qua popup khi rê chuột (PC) hoặc chạm nút `?` (Mobile). Kiểm tra bằng **hoạt ảnh quét phát sáng chậm**: đúng → qua màn; sai → **báo đỏ & rơi phiến đá xuống**.
-  - **Chặng 2 — Xoay La Bàn 4 Hướng 3 Lớp (`FloorStage2DebugMob.tsx`):** Đọc đề bài trên **Cuộn Trục da dê** (`prop_quest_scroll.png`, đệm an toàn chống tràn chữ), xoay **Bánh Răng** (`prop_compass_gear.png`) và **Kim Sapphire tách lớp trên cùng** (`prop_compass_needle.png`) qua 4 hướng Bắc/Đông/Nam/Tây để phương án góc đang chỉ phát sáng. Bấm **Chấp Thuận**: đúng → vòng ngoài đổi **Xanh Ngọc–Vàng phát sáng** (`prop_compass_ring_green.png`) và rơi Cổ Ngữ xuống sàn; sai → vòng ngoài đổi **Đỏ Ruby–Vàng phát sáng** (`prop_compass_ring_red.png`) yêu cầu xoay lại.
-  - **Chặng 3 — Đấu Boss Grimoire Fantasy (`FloorBossDuel.tsx`):** Sân đấu nhân vật/Boss dùng nền 4 vùng động có lớp dịu nắng giữ nét thanh HP & tia phép, kết hợp khung trình soạn thảo **Sách Phép Grimoire Fantasy**, thanh **Phím Nhanh** (`ui_box_pill_sm.png`) và bảng kết quả **Sách Phép** đồng bộ 100% Fantasy.
-- **Bộ UI Kit & Ô Thông Tin Fantasy Tái Sử Dụng (`FantasyUiKit.tsx`):** Thay thế toàn bộ nút/khung CSS phẳng bằng 8 khung vẽ tay (`ui_btn_gold`, `ui_btn_wood`, `ui_hud_plaque`, `ui_victory_banner`, `ui_box_pill_sm`, `ui_box_wide_bar`, `ui_panel_square_card`, `ui_panel_modal_lg`), đảm bảo chạm dễ trên di động (`≥ 44px`).
-- **Màn Hình Chúc Mừng Thắp Sáng Sao & 26 Vật Phẩm Nâng Cấp Theo Vùng (`StageVictoryModal.tsx`):**
-  - Cuối mỗi chặng hiện bảng chúc mừng viền vàng, **thắp sáng lần lượt 1 → 2 → 3 ngôi sao**, thống kê vật phẩm nhận được và nút **Qua phần tiếp theo**.
-  - **26/26 vật phẩm vẽ biểu tượng riêng** (`public/assets/fantasy/relics/relic_16_mob.png` → `relic_28_boss.png`) phân bậc chất liệu từ **Dân Dã** (Làng: gỗ/đồng mộc) → **Rèn Luyện** (Cầu: đồng rèn/hổ phách) → **Tinh Chế** (Cổng Tháp: bạc/ngọc lục bảo) → **Cống Phẩm Hoàng Gia** (Lâu Đài: vàng 24K/thạch anh tím). Vật phẩm rơi dưới sàn **ẩn hộp chữ nhãn** để giữ cảnh sạch (bấm nhặt ngay hoặc sau `10s` nhấp nháy `5` lần tự bay về Túi Đồ góc trên phải).
-- **Bảo toàn 100% `v3.0.0` & `v4.0.0`:** Giữ nguyên Cổng Đăng nhập, Bản đồ Thành phố 7 điểm (2 thành trì tĩnh + 5 dungeon xanh xoay), ShortQuest Arena 5 ải, Khiên vàng–pha lê, Nhân vật mặc định #1, Glossary Popup 37 mục và lưu trữ `codecombat_save_v4`.
+## Điểm mới ở phiên bản `v6.0.0` (Cột Luyện Tập Tân Thủ & Chuẩn hóa UI/UX Fantasy)
+- **Cột Luyện Tập Tân Thủ Fantasy (`rigs/training_pillar/`, 4 lớp tách khớp):**
+  - Thay thế con Boss cơ khí ở toàn bộ **13 tầng Tháp Tân Thủ Chặng 3** bằng **Cột Luyện Tập Tân Thủ** (đế đá khắc cổ ngữ bám sàn cố định `pillar_base`, thân gỗ đai sắt gắn khiên pha lê lắc đàn hồi quanh khớp đáy `pillar_trunk_core` khi trúng phép, đỉnh huy hiệu có cánh rung trễ pha `pillar_crest_top`, vòng cổ ngữ nền `pillar_aura_back`). *(Đấu trường ShortQuest 1v1 vẫn giữ đối thủ Bot đối kháng).*
+- **Bản đồ Leo Tháp & Bảng Thông Tin Tầng Tinh Giản (`TowerClimbMapView.tsx`):**
+  - Bảng thông tin tầng gắn liền mạch cạnh dưới bản đồ trong khung gỗ–đá viền vàng (`ui_panel_modal_lg.png`), tinh giản còn đúng **Tên màn (`Tầng X · Tên bài`)**, **Số sao (`★`)**, **2 Ô Vật phẩm của tầng** và nút **`VÀO TẦNG`**.
+  - Vật phẩm chưa đạt hiển thị bằng **chính ảnh thật ở dạng silhouette bôi đen mờ kèm dấu `?` vàng ở tâm**; khi đã nhặt sáng rõ nguyên bản.
+- **Bộ Font Chuẩn Tiếng Việt & Kiến trúc `FantasySafeFrame` Chống Tràn (`index.html`, `src/index.css`, `FantasyUiKit.tsx`):**
+  - Nạp đồng bộ 3 Web Fonts tiếng Việt (`Playfair Display`, `Be Vietnam Pro`, `JetBrains Mono`) kèm `font-synthesis: none` khắc phục triệt để lỗi nhảy/lệch dấu tiếng Việt.
+  - Tách cứng lớp ảnh khung (`FrameArtLayer`) và lớp nội dung (`SafeContentBox`) theo tỷ lệ viền thực tế cho **Cuộn Trục** (`px-[21%]` trên Mobile `375px` / `px-[19%]` trên PC), **Popover Từ khóa** (`px-7 py-6` né trọn 4 góc kim loại vàng + kẹp biên màn hình `12px`), **Phiến Đá Cổ Ngữ** và **Bảng Chúc Mừng**.
+- **3 Asset Button UI Fantasy Mới (`public/assets/fantasy/`):**
+  - Huy hiệu Gợi ý **`?`** vẽ tay (`ui_btn_hint_question.png`) thay hình tròn CSS phẳng.
+  - Bộ nút **Thanh chuyển 3 chặng** (`1. Phiến đá` | `2. La bàn` | `3. Trụ luyện`) dùng `ui_tab_stage_active.png` (vàng kim loại) & `ui_tab_stage_idle.png` (đá navy viền đồng).
+- **Chuẩn hóa Ngôn ngữ Đề bài & La bàn Giải Tuần Tự (`FloorStage1Blocks.tsx`, `FloorStage2DebugMob.tsx`):**
+  - Giữ nguyên 100% thuật ngữ **`input`**, **`output`** và mọi từ khóa/hàm Python; Chặng 1 nêu rõ *`Lựa chọn mảnh cổ ngữ phù hợp để chèn vào phiến đá`*; Cuộn trục Chặng 2 bỏ `Dòng 1` / `Ra:` / badge lặp, nêu thẳng việc cần làm gắn với **`Output: ...`**.
+  - **Chặng 2 giải tuần tự `La bàn 1 → La bàn 2`** (xong La bàn 1 tự chuyển sang La bàn 2); khi xoay sai báo vòng Đỏ + giải thích lỗi **tự tắt sau 3 giây** (hoặc tắt ngay lập tức khi người chơi xoay sang hướng mới).
+- **Hệ thống 37 Từ khóa Python Tier `F → S` Gắn Mở Khóa Vật Phẩm (`glossary.ts`, `GlossaryCodeLine.tsx`):**
+  - Toàn bộ 37 từ khóa Python được **in đậm & tô màu theo 7 bậc độ khó `F → S`** (21/21 cặp màu đạt WCAG 2.1 AA `4.74:1`–`10.35:1`).
+  - Rê chuột (PC) hoặc chạm (Mobile) vào từ khóa: **đã nhặt vật phẩm liên kết** (hoặc bật Chế độ GV) → mở Popover đủ **Tier + giải thích + ví dụ**; **chưa nhặt** → hiển thị **"Vật phẩm chưa được mở khóa"** kèm silhouette `?` và chỉ dẫn tầng/chặng rơi vật phẩm đó.
 
-## Số liệu kiểm đếm thực tế (`v5.0.0` — đếm trực tiếp từ mã nguồn)
+## Số liệu kiểm đếm thực tế (`v6.0.0` — đếm trực tiếp từ mã nguồn)
 - **Cổng Đăng nhập & Bản đồ Thành phố Fantasy (`src/game/fantasyRegistry.ts`):**
   - **1** Nhân vật mặc định #1 (`cyber-drone-01`), **2** Thành trì tĩnh mở ngay (`Tháp Tân Thủ`, `Đấu trường ShortQuest`), **5** Cổng Dungeon xanh xoay chưa mở, **2** cụm mây trôi parallax.
-- **Tháp Tân Thủ `v5.0.0` (`13` tầng · `4` Vùng · Bài 16 → Bài 28):**
-  - **13** mốc bản đồ leo tháp (`TOWER_MAP_WAYPOINTS`), **4** bối cảnh sảnh chơi động (`zone1VillageBg`, `zone2BridgeBg`, `zone3GateBg`, `towerChamberBg`), tổng tối đa **117 sao** (`3 ★`/chặng × `3` chặng × `13` tầng).
-  - **Chặng 1 (Phiến Đá Cổ Ngữ):** **60** khối lệnh (gồm **16** khối bẫy cú pháp/logic), **60/60** chú thích code đầy đủ trong `STAGE1_BLOCK_NOTES`, chạy thực bằng Python-3 Sandbox.
-  - **Chặng 2 (La Bàn 4 Hướng 3 Lớp):** **24** la bàn sửa lỗi (`4` phương án/la bàn = **96** hướng xoay), `100%` xác minh trạng thái ban đầu sai & hướng đúng vượt kiểm thử trên cả 13 tầng.
-  - **Chặng 3 (Đấu Boss Grimoire):** **13** Boss (**10** tầng chế độ Script, **3** tầng chế độ Hàm `def`), **61** phím chèn nhanh, **39** cặp ví dụ `Input → Output`, **34** Sanity Cases + bộ sinh Test ngẫu nhiên có hạt giống.
-  - **Học khái niệm không tường chữ:** **37** mục từ điển Glossary Popup (`src/data/tower/glossary.ts`) + **26** Cổ Ngữ & Bảo Thạch RPG với **26/26** biểu tượng vẽ riêng (`6` Dân Dã · `6` Rèn Luyện · `8` Tinh Chế · `6` Cống Phẩm Hoàng Gia).
-- **Đấu trường ShortQuest (`5` ải):** `sq-01-find-index` → `sq-05-majority`, **15** cặp ví dụ, **10** Sanity Cases + bộ sinh Test ngẫu nhiên 4 nhóm (`BEST` / `AVG` / `WORST` / `SKEWED`).
-- **90 Runtime Assets** sạch nền RGBA/WebP trong `public/assets/` (`9.309,0 KB`) gắn cache-bust `?v=20261215a` *(+30 ảnh đối chiếu gốc trong `public/assets/ref/` đã loại khỏi PWA precache & gói `.zip` phát hành)*:
-  - `public/assets/fantasy/` (**34**): `building_novice_tower.png`, `building_shortquest_citadel.png`, `city_map_bg.webp`, `icon_star_empty.png`, `icon_star_filled.png`, `login_portal_bg.webp`, `prop_compass_gear.png`, `prop_compass_needle.png`, `prop_compass_ring.png`, `prop_compass_ring_green.png`, `prop_compass_ring_red.png`, `prop_floating_cloud.png`, `prop_quest_scroll.png`, `prop_rune_block_tile.png`, `prop_rune_tablet_frame.png`, `relic_crown_sigil.png`, `relic_crystal_gear.png`, `relic_prism_chest.png`, `relic_rune_scroll.png`, `tower_chamber_bg.webp`, `tower_climb_map_bg.webp`, `ui_box_pill_sm.png`, `ui_box_wide_bar.png`, `ui_btn_gold.png`, `ui_btn_wood.png`, `ui_hud_plaque.png`, `ui_panel_modal_lg.png`, `ui_panel_square_card.png`, `ui_victory_banner.png`, `vfx_dungeon_portal_blue.png`, `vfx_portal_glow.png`, `zone1_village_bg.webp`, `zone2_bridge_bg.webp`, `zone3_gate_bg.webp`
-  - `public/assets/fantasy/relics/` (**26**): `relic_16_mob.png`, `relic_16_boss.png` → `relic_28_mob.png`, `relic_28_boss.png` (26 biểu tượng vẽ riêng theo 4 bậc chất liệu)
-  - `public/assets/vfx/` (**3**): `vfx_bot_bolt.png`, `vfx_hero_shield.png`, `vfx_player_bolt.png`
-  - `public/assets/bg/` (**2**): `arena_strip_bg.webp`, `tower_map_bg.webp`
-  - `public/assets/props/` (**2**): `output_gate_base.png`, `output_gate_core.png`
-  - `public/assets/rigs/player/` (**6**): `aura_ring_back.png`, `body_core.png`, `collar_ring_front.png`, `visor_head.png`, `wing_fin_far.png`, `wing_fin_near.png`
-  - `public/assets/rigs/bot/` (**7**): `aura_ring_back.png`, `body_core.png`, `boss_crown_fx.png`, `collar_guard_front.png`, `optic_head.png`, `shield_fin_far.png`, `shield_fin_near.png`
-  - `public/assets/ui/` (**10**): `icon_boss.png`, `icon_combo.png`, `icon_dice.png`, `icon_hint.png`, `icon_hp.png`, `icon_lab.png`, `icon_quiz.png`, `icon_shield.png`, `icon_tower.png`, `icon_trophy.png`
-- **Engine, Save & PWA:** Sandboxed Python-3 Runner trong Web Worker có tự động `fallbackSync()` chống treo (trần **2.000 bước**); `localStorage` khóa `codecombat_save_v4` (tự di trú từ `v3`, `v2`, `v1`); PWA Workbox (`skipWaiting: true`, `clientsClaim: true`, `cleanupOutdatedCaches: true`, `ignoreURLParametersMatching: [/^v$/]`, `globIgnores: ['**/ref/**']`).
+- **Tháp Tân Thủ `v6.0.0` (`13` tầng · `4` Vùng · Bài 16 → Bài 28):**
+  - **13** mốc bản đồ leo tháp, **4** bối cảnh sảnh chơi động (`Làng T1–3`, `Cầu T4–6`, `Cổng Tháp T7–10`, `Lâu Đài T11–13`), tổng tối đa **117 sao** (`3 ★`/chặng × `3` chặng × `13` tầng).
+  - **Chặng 1 (Phiến Đá Cổ Ngữ):** **60** khối lệnh (gồm **16** khối bẫy), **60/60** chú thích code đầy đủ.
+  - **Chặng 2 (La Bàn 4 Hướng Tuần Tự):** **24** la bàn sửa lỗi (**96** phương án 4 hướng), lỗi tự tắt `3 giây`.
+  - **Chặng 3 (Đấu Cột Luyện Tập Tân Thủ):** **13** thử thách (**10** Script, **3** Hàm `def`), **61** phím chèn nhanh, **39** cặp ví dụ `Input → Output`, **34** Sanity Cases.
+  - **Hệ thống Tri thức & Vật phẩm:** **37** từ khóa Python phân 7 bậc (`F: 3`, `E: 6`, `D: 5`, `C: 6`, `B: 5`, `A: 9`, `S: 3`) liên kết mở khóa **37/37** với **26** vật phẩm vẽ riêng theo 4 bậc chất liệu (`6` Dân Dã · `6` Rèn Luyện · `8` Tinh Chế · `6` Cống Phẩm Hoàng Gia).
+- **Đấu trường ShortQuest (`5` ải):** `sq-01-find-index` → `sq-05-majority`, **15** cặp ví dụ, **10** Sanity Cases.
+- **97 Runtime Assets** sạch nền RGBA/WebP trong `public/assets/` (`10.080,7 KB`) gắn cache-bust `?v=20261216a` *(ảnh đối chiếu trong `public/assets/ref/` đã loại khỏi PWA precache & gói `.zip` phát hành)*:
+  - `public/assets/fantasy/` (**37**): `34` asset `v5` + **3 nút UI mới** (`ui_btn_hint_question.png`, `ui_tab_stage_active.png`, `ui_tab_stage_idle.png`)
+  - `public/assets/fantasy/relics/` (**26**): `relic_16_mob.png` → `relic_28_boss.png`
+  - `public/assets/rigs/training_pillar/` (**4**): `pillar_aura_back.png`, `pillar_base.png`, `pillar_trunk_core.png`, `pillar_crest_top.png`
+  - `public/assets/rigs/player/` (**6**) · `public/assets/rigs/bot/` (**7**) · `public/assets/ui/` (**10**) · `public/assets/vfx/` (**3**) · `public/assets/bg/` (**2**) · `public/assets/props/` (**2**)
+- **Engine, Save & PWA:** Sandboxed Python-3 Runner trong Web Worker (`fallbackSync()` chống treo, trần **2.000 bước**); `localStorage` khóa `codecombat_save_v4` (tương thích ngược `v1`–`v5`); PWA Workbox (`skipWaiting: true`, `clientsClaim: true`, `cleanupOutdatedCaches: true`, `ignoreURLParametersMatching: [/^v$/]`, `globIgnores: ['**/ref/**']`).
 
 ## Chạy thử trên máy (Local Development)
 
@@ -70,11 +71,14 @@ npm run preview
 
 ## Smoke Test 6 điểm sau khi xuất bản
 1. Mở link GitHub Pages bằng **cửa sổ ẩn danh**.
-2. Nếu mở trên trình duyệt từng chơi bản cũ (`v1`–`v4`), bấm tải lại (`F5` / `Ctrl+R`) 1 lần sau khi Service Worker cập nhật để nạp bản `v5.0.0` (`?v=20261215a`).
-3. Mở DevTools **Console** xác nhận `0` lỗi đỏ; tab **Network** xác nhận toàn bộ **90 file** trong `public/assets/` trả về `200` (không lỗi 404).
-4. Vào **Tháp Tân Thủ Tầng 1 (Vùng Làng)**: chơi trọn 3 chặng — **Chặng 1 Phiến Đá Cổ Ngữ** (rê/chạm xem chú thích code, kiểm tra quét sáng & bảng Chúc Mừng thắp 3 sao) → **Chặng 2 La Bàn 4 Hướng** (xoay kim Sapphire nằm trên cùng, thử sai báo vòng Đỏ / đúng báo vòng Xanh Ngọc, nhặt vật phẩm ẩn nhãn chữ bay về Túi Đồ góc trên phải) → **Chặng 3 Đấu Boss Grimoire** (gõ code bằng Phím Nhanh, kiểm tra sảnh nền động và nhặt Bảo Thạch).
-5. Kiểm tra màn hình điện thoại màn dọc (`375px`): cuộn trục Chặng 2 không tràn chữ, 4 hướng la bàn hiển thị gọn không cắt ngang, toàn bộ nút bấm dễ chạm (`≥ 44px`).
-6. Mở **Túi Đồ Cổ Ngữ** xác nhận vật phẩm hiển thị đúng ảnh riêng theo bậc vùng (Làng/Cầu/Cổng Tháp/Lâu Đài), kiểm tra **Chế độ GV** chuyển nhanh qua 4 vùng sảnh nền khác nhau, kiểm tra nút **Reset** và quay lại Bản đồ Thành phố xác nhận **2 Thành trì tĩnh + 5 Dungeon xanh xoay + ShortQuest Arena** nguyên vẹn.
+2. Nếu mở trên trình duyệt từng chơi bản cũ (`v1`–`v5`), bấm tải lại (`F5` / `Ctrl+R`) **1 lần** sau khi Service Worker cập nhật để nạp `v6.0.0` (`?v=20261216a`).
+3. Mở DevTools **Console** xác nhận `0` lỗi đỏ; tab **Network** xác nhận toàn bộ **97 file** trong `public/assets/` trả về `200`.
+4. Kiểm tra **Bản đồ Leo Tháp**: bảng thông tin tầng nối liền cạnh dưới Map, chỉ hiện **Tên màn** (chữ *`Phạm vi của biến`* sắc nét không lệch dấu) + **Số sao** + **2 Ô Vật phẩm** (vật phẩm chưa nhặt hiện silhouette mờ kèm `?`) + nút `VÀO TẦNG`.
+5. Chơi trọn 1 tầng Tháp Tân Thủ ở cả PC & màn dọc **`375px`**:
+   - **Chặng 1:** hiển thị nút `?` huy hiệu Fantasy, thanh chuyển 3 chặng Fantasy, câu *`Lựa chọn mảnh cổ ngữ phù hợp để chèn vào phiến đá`* và `Output:`; rê/chạm vào từ khóa màu theo Tier `F → S` xác nhận hiển thị **"Vật phẩm chưa được mở khóa"** khi chưa nhặt và hiện đủ bí kíp sau khi nhặt vật phẩm.
+   - **Chặng 2:** cuộn trục ghi rõ việc cần làm + `Output:` không tràn 2 đầu gỗ trên `375px`; bấm sai hiện vòng Đỏ + thông báo lỗi **tự tắt sau 3 giây** (hoặc tắt ngay khi xoay tiếp); giải tuần tự `La bàn 1 → La bàn 2`.
+   - **Chặng 3:** đối diện **Cột Luyện Tập Tân Thủ** 4 lớp lắc đàn hồi khi trúng phép (đế đá đứng yên), đánh hạ rơi Bảo Thạch.
+6. Quay về Bản đồ Thành phố xác nhận **2 Thành trì tĩnh + 5 Dungeon xanh xoay + Đấu trường ShortQuest (giữ nguyên Bot đối kháng)** nguyên vẹn và nút **Reset** hoạt động chuẩn.
 
 ## Hoàn tác nhanh (Rollback)
 ```bash

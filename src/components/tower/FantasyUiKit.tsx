@@ -169,23 +169,133 @@ export function FantasyWideBar({ children, className = '' }: FantasyWideBarProps
   );
 }
 
+interface FantasyStageTabsProps {
+  activeStage: 1 | 2 | 3;
+  canStage2?: boolean;
+  canStage3?: boolean;
+  onSwitchStage: (stage: 1 | 2 | 3) => void;
+  compact?: boolean;
+}
+
+/**
+ * Hand-painted 3-stage Fantasy Tab Bar using ui_tab_stage_active.png & ui_tab_stage_idle.png
+ * nested cleanly inside ui_hud_plaque.png.
+ */
+export function FantasyStageTabs({
+  activeStage,
+  canStage2 = true,
+  canStage3 = true,
+  onSwitchStage,
+  compact = false,
+}: FantasyStageTabsProps) {
+  const items: Array<{ stage: 1 | 2 | 3; label: string; enabled: boolean }> = [
+    { stage: 1, label: compact ? '1. Đá' : '1. Phiến đá', enabled: true },
+    { stage: 2, label: '2. La bàn', enabled: canStage2 },
+    { stage: 3, label: compact ? '3. Trụ' : '3. Trụ luyện', enabled: canStage3 },
+  ];
+
+  return (
+    <FantasyHudPlaque className="px-3.5 py-1.5">
+      <div className="flex items-center gap-1 sm:gap-1.5">
+        {items.map((item) => {
+          const isActive = item.stage === activeStage;
+          return (
+            <button
+              key={item.stage}
+              type="button"
+              disabled={!item.enabled || isActive}
+              onClick={() => onSwitchStage(item.stage)}
+              className={`relative inline-flex min-h-[38px] items-center justify-center border-0 bg-transparent px-3 py-1 font-sans text-[11px] font-extrabold transition select-none sm:min-h-[40px] sm:px-3.5 sm:text-xs ${
+                isActive
+                  ? 'cursor-default text-[#2B1B10]'
+                  : item.enabled
+                  ? 'cursor-pointer text-[#EAE0CE] hover:brightness-115 active:scale-[0.97]'
+                  : 'cursor-not-allowed text-[#94A3B8] opacity-45'
+              }`}
+            >
+              <img
+                src={assetUrl(isActive ? 'uiTabStageActive' : 'uiTabStageIdle')}
+                alt=""
+                draggable={false}
+                className="pointer-events-none absolute inset-0 h-full w-full object-fill"
+              />
+              <span
+                className={`relative z-10 whitespace-nowrap ${
+                  isActive
+                    ? 'drop-shadow-[0_1px_0_rgba(255,248,231,0.55)]'
+                    : 'drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]'
+                }`}
+              >
+                {item.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </FantasyHudPlaque>
+  );
+}
+
+interface FantasySafeFrameProps {
+  frameKey: 'propQuestScroll' | 'uiPanelSquareCard' | 'uiPanelModalLg' | 'propRuneTabletFrame';
+  children: ReactNode;
+  className?: string;
+  contentClassName?: string;
+  artClassName?: string;
+}
+
+/**
+ * Decoupled 2-layer Fantasy Safe-Area Container:
+ * - Layer 1 (FrameArtLayer): purely renders hand-painted frame artwork (pointer-events-none).
+ * - Layer 2 (SafeContentBox): strictly inset inside border/roller safe zones to prevent overflow on 375px Mobile & PC.
+ */
+export function FantasySafeFrame({
+  frameKey,
+  children,
+  className = '',
+  contentClassName = '',
+  artClassName = '',
+}: FantasySafeFrameProps) {
+  const defaultPadding =
+    frameKey === 'propQuestScroll'
+      ? 'px-[21%] py-6 sm:px-[19%] sm:py-6'
+      : frameKey === 'uiPanelSquareCard'
+      ? 'px-7 py-6'
+      : frameKey === 'uiPanelModalLg'
+      ? 'px-7 py-6 sm:px-9 sm:py-7'
+      : 'px-7 py-8 sm:px-11 sm:py-10';
+
+  return (
+    <div className={`relative ${className}`}>
+      <img
+        src={assetUrl(frameKey)}
+        alt=""
+        draggable={false}
+        className={`pointer-events-none absolute inset-0 h-full w-full object-fill ${artClassName}`}
+      />
+      <div className={`relative z-10 w-full ${defaultPadding} ${contentClassName}`}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 interface CodeNotePopoverProps {
   title: string;
   body: string;
   sample?: string;
-  /** Compact trigger label, default '?' */
+  /** Accessible label override */
   triggerLabel?: string;
 }
 
 /**
- * Dual-trigger Tooltip/Popover (Hover on PC + Tap toggle on Mobile) rendered inside
- * hand-painted ui_panel_square_card.png so 100% full knowledge stays accessible without cluttering the screen.
+ * Dual-trigger Tooltip/Popover (Hover on PC + Tap toggle on Mobile) triggered by
+ * hand-painted ui_btn_hint_question.png and rendered inside Safe-Area ui_panel_square_card.png.
  */
 export function CodeNotePopover({
   title,
   body,
   sample,
-  triggerLabel = '?',
 }: CodeNotePopoverProps) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ x: number; y: number; above: boolean } | null>(null);
@@ -195,8 +305,10 @@ export function CodeNotePopover({
     const el = btnRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    const x = Math.max(152, Math.min(window.innerWidth - 152, r.left + r.width / 2));
-    const above = r.top > 190;
+    const popW = Math.min(308, window.innerWidth - 24);
+    const halfW = popW / 2 + 12;
+    const x = Math.max(halfW, Math.min(window.innerWidth - halfW, r.left + r.width / 2));
+    const above = r.top > 210;
     const y = above ? r.top - 10 : r.bottom + 10;
     setPos({ x, y, above });
   };
@@ -213,7 +325,7 @@ export function CodeNotePopover({
   }, [open]);
 
   return (
-    <span className="relative inline-flex">
+    <span className="relative inline-flex shrink-0">
       <button
         ref={btnRef}
         type="button"
@@ -228,36 +340,39 @@ export function CodeNotePopover({
           computePos();
           setOpen((v) => !v);
         }}
-        className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[#F7C95C]/80 bg-[#1E2538]/95 font-code text-xs font-black text-[#F7C95C] shadow hover:bg-[#F4B942] hover:text-[#2B1B10]"
+        className="flex h-11 w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0.5 transition-transform hover:scale-105 active:scale-95"
       >
-        {triggerLabel}
+        <img
+          src={assetUrl('uiBtnHintQuestion')}
+          alt="?"
+          draggable={false}
+          className="h-full w-full object-contain drop-shadow-[0_3px_8px_rgba(0,0,0,0.55)]"
+        />
       </button>
 
       {open && pos && (
         <div
           role="tooltip"
-          className="pointer-events-none fixed z-[85] w-[290px] p-5 text-left"
+          className="pointer-events-none fixed z-[85] w-[min(308px,calc(100vw-24px))] text-left"
           style={{
             left: `${pos.x}px`,
             top: `${pos.y}px`,
             transform: pos.above ? 'translate(-50%, -100%)' : 'translate(-50%, 0)',
           }}
         >
-          <img
-            src={assetUrl('uiPanelSquareCard')}
-            alt=""
-            draggable={false}
-            className="pointer-events-none absolute inset-0 h-full w-full object-fill drop-shadow-[0_14px_32px_rgba(0,0,0,0.72)]"
-          />
-          <div className="relative z-10 flex flex-col gap-1.5">
+          <FantasySafeFrame
+            frameKey="uiPanelSquareCard"
+            artClassName="drop-shadow-[0_14px_32px_rgba(0,0,0,0.75)]"
+            contentClassName="flex flex-col gap-1.5"
+          >
             <div className="font-code text-xs font-extrabold text-[#F7C95C]">{title}</div>
             <p className="font-sans text-xs leading-relaxed font-medium text-[#FFF8E7]">{body}</p>
             {sample && (
-              <div className="rounded-md border border-[#334155] bg-[#0F172A]/90 px-2 py-1 font-code text-[11px] text-[#34D399]">
+              <div className="overflow-x-auto rounded-md border border-[#334155] bg-[#0F172A]/90 px-2.5 py-1.5 font-code text-[11px] text-[#34D399]">
                 {sample}
               </div>
             )}
-          </div>
+          </FantasySafeFrame>
         </div>
       )}
     </span>

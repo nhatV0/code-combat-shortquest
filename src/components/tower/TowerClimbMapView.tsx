@@ -4,7 +4,6 @@ import { assetUrl } from '../../assets/assetManifest';
 import { getTowerFloor, TOWER_FLOORS } from '../../data/tower';
 import { getFloorRelics, TOWER_RELICS } from '../../data/tower/relics';
 import {
-  getFloorV4Spec,
   getFloorWaypoint,
   TOWER_MAP_WAYPOINTS,
   ZONE_META_V4,
@@ -17,7 +16,7 @@ import {
   MAX_TOWER_STARS,
   type TowerProgressSave,
 } from '../../game/saveStorage';
-import { FantasyButton } from './FantasyUiKit';
+import { FantasyButton, FantasySafeFrame } from './FantasyUiKit';
 
 interface TowerClimbMapViewProps {
   towerSave: TowerProgressSave;
@@ -76,11 +75,10 @@ export function TowerClimbMapView({
   const collectedSet = new Set(towerSave.collectedRelicIds ?? []);
 
   const activeFloorSpec = getTowerFloor(selectedFloor);
-  const activeV4Spec = getFloorV4Spec(selectedFloor);
   const activeWp = getFloorWaypoint(selectedFloor);
-  const activeZone = ZONE_META_V4[activeWp.zone];
   const activeProg = getFloorProgress(towerSave, selectedFloor);
   const [s1Stars, s2Stars, s3Stars] = getFloorStageStars(towerSave, selectedFloor);
+  const floorStarSum = s1Stars + s2Stars + s3Stars;
   const activeFloorUnlocked =
     towerSave.teacherUnlockAll || selectedFloor <= towerSave.unlockedFloor;
   const activeRelics = getFloorRelics(selectedFloor);
@@ -233,8 +231,10 @@ export function TowerClimbMapView({
           </div>
         )}
 
+        {/* Unified Seamless Fantasy Map + Streamlined Floor Command Bar */}
+        <div className="flex flex-col">
         {/* Interactive 16:9 Fantasy Tower Climb Map */}
-        <section className="fantasy-map-scroll w-full overflow-x-auto rounded-2xl border-[3px] border-[#C88F2B] bg-[#1E2538] shadow-[0_18px_48px_rgba(0,0,0,0.62)]">
+        <section className="fantasy-map-scroll w-full overflow-x-auto rounded-t-2xl border-[3px] border-b-0 border-[#C88F2B] bg-[#1E2538] shadow-[0_18px_48px_rgba(0,0,0,0.62)]">
           <div className="relative aspect-[16/9] min-w-[760px] w-full select-none overflow-hidden">
             {/* Sunlit Fantasy Climb Map Background */}
             <img
@@ -381,138 +381,90 @@ export function TowerClimbMapView({
           </div>
         </section>
 
-        {/* Compact Parchment Floor Command Card (Zero Wall-of-Text!) */}
-        <section className="rounded-2xl border-[3px] border-[#C88F2B] bg-[#FFF8E7] p-3.5 text-[#2B1B10] shadow-[0_12px_32px_rgba(0,0,0,0.45)] sm:p-4">
-          <div className="grid grid-cols-1 items-center gap-3.5 lg:grid-cols-12">
-            {/* Left: Concise Floor Mission + IO Preview */}
-            <div className="flex flex-col gap-1.5 lg:col-span-5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span
-                  className="rounded-md px-2 py-0.5 font-code text-[11px] font-bold"
-                  style={{ backgroundColor: activeZone.badgeBg, color: activeZone.badgeText }}
-                >
-                  Tầng {activeFloorSpec.floor} · Bài {activeFloorSpec.lessonNumber}
-                </span>
-                <span className="rounded-md bg-[#EBD9B4] px-2 py-0.5 font-code text-[11px] font-bold text-[#5A3E2B]">
-                  {s1Stars + s2Stars + s3Stars}/9 Sao
-                </span>
-              </div>
+        {/* Streamlined Fantasy Floor Command Card — Seamless with Map (Title + Stars + 2 Relics w/ ? Silhouette + CTA) */}
+        <FantasySafeFrame
+          frameKey="uiPanelModalLg"
+          className="-mt-1 text-[#FFF8E7] shadow-[0_14px_34px_rgba(0,0,0,0.6)]"
+          contentClassName="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center"
+        >
+          {/* Left: Floor Name + Stars */}
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <h2 className="font-fantasy text-lg font-extrabold text-[#F7C95C] drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] sm:text-xl">
+              Tầng {activeFloorSpec.floor} · {activeFloorSpec.lessonTitle}
+            </h2>
 
-              <h2 className="font-fantasy text-base font-bold text-[#2B1B10] sm:text-lg">
-                {activeFloorSpec.lessonTitle}
-              </h2>
-
-              <p className="text-xs font-semibold text-[#5A3E2B] sm:text-sm">
-                {activeV4Spec.goalShort}
-              </p>
-
-              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-code text-[11px]">
-                {activeV4Spec.ioPreview.input && (
-                  <span className="rounded-md border border-[#C88F2B]/50 bg-[#FFFFFF] px-2 py-0.5 text-[#2B1B10]">
-                    Vào: <strong>{activeV4Spec.ioPreview.input}</strong>
-                  </span>
-                )}
-                <span className="rounded-md border border-[#147249]/40 bg-[#147249]/10 px-2 py-0.5 text-[#147249]">
-                  Ra: <strong>{activeV4Spec.ioPreview.output.replace(/\n/g, ' | ')}</strong>
-                </span>
-              </div>
-            </div>
-
-            {/* Center: 3 Interactive Stage Tiles + Floor Relic Drops */}
-            <div className="flex flex-col gap-2 lg:col-span-5">
-              <div className="grid grid-cols-3 gap-2">
-                {(
-                  [
-                    {
-                      stage: 1 as const,
-                      title: '1. Phiến đá',
-                      stars: s1Stars,
-                      canEnter: activeFloorUnlocked,
-                    },
-                    {
-                      stage: 2 as const,
-                      title: '2. La bàn',
-                      stars: s2Stars,
-                      canEnter:
-                        activeFloorUnlocked &&
-                        (towerSave.teacherUnlockAll || activeProg.labDone || s1Stars > 0),
-                    },
-                    {
-                      stage: 3 as const,
-                      title: '3. Boss',
-                      stars: s3Stars,
-                      canEnter:
-                        activeFloorUnlocked &&
-                        (towerSave.teacherUnlockAll || activeProg.mobDone || s2Stars > 0),
-                    },
-                  ] as const
-                ).map((item) => (
-                  <button
-                    key={item.stage}
-                    type="button"
-                    disabled={!item.canEnter}
-                    onClick={() => onSelectFloor(selectedFloor, item.stage)}
-                    className={`flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-xl border-2 px-2 py-1.5 transition ${
-                      item.canEnter
-                        ? 'cursor-pointer border-[#C88F2B] bg-[#FFFFFF] hover:border-[#135D96] hover:bg-[#FEF3C7]'
-                        : 'cursor-not-allowed border-[#D6CBB8] bg-[#EBD9B4]/55 opacity-60'
-                    }`}
-                  >
-                    <span className="font-code text-[11px] font-extrabold text-[#2B1B10]">
-                      {item.title}
-                    </span>
-                    <StarRow count={item.stars} />
-                  </button>
-                ))}
-              </div>
-
-              {/* 2 Floor Relic Chips */}
-              <div className="flex flex-wrap items-center gap-2">
-                {[activeRelics.mob, activeRelics.boss].map((rel) => {
-                  const owned = collectedSet.has(rel.id);
-                  return (
-                    <button
-                      key={rel.id}
-                      type="button"
-                      onClick={onOpenBag}
-                      className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 font-code text-[11px] font-bold transition ${
-                        owned
-                          ? 'border-[#C88F2B] bg-[#1E2538] text-[#F7C95C] hover:brightness-110'
-                          : 'border-[#C88F2B]/40 bg-[#EBD9B4]/70 text-[#5A3E2B] hover:border-[#C88F2B]'
-                      }`}
-                    >
-                      <img
-                        src={assetUrl(rel.iconKey)}
-                        alt=""
-                        draggable={false}
-                        className={`h-4 w-4 object-contain ${owned ? '' : 'opacity-45 grayscale'}`}
-                      />
-                      <span>{owned ? rel.name : `${rel.tierLabel}: ${rel.source === 'mob' ? 'Chặng 2' : 'Boss'}`}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Right: Primary Gold CTA */}
-            <div className="flex flex-col items-stretch gap-1.5 lg:col-span-2">
-              {activeFloorUnlocked ? (
-                <FantasyButton
-                  variant="gold"
-                  onClick={() => onSelectFloor(selectedFloor, recommendedStage)}
-                  className="min-h-[54px] w-full"
-                >
-                  VÀO TẦNG {selectedFloor} →
-                </FantasyButton>
-              ) : (
-                <div className="flex min-h-[52px] flex-col items-center justify-center rounded-xl border-2 border-[#C88F2B]/50 bg-[#EBD9B4] px-3 py-2 text-center font-code text-[11px] font-bold text-[#5A3E2B]">
-                  <span>Chốt Tầng {selectedFloor - 1} để mở</span>
-                  <span className="text-[10px] font-normal">(hoặc bật Chế độ GV)</span>
-                </div>
-              )}
+            <div className="flex flex-wrap items-center gap-2">
+              <StarRow count={Math.min(3, Math.ceil(floorStarSum / 3))} sizeClass="h-5 w-5" />
+              <span className="font-code text-xs font-extrabold text-[#EAE0CE]">
+                {floorStarSum}/9 ★
+              </span>
             </div>
           </div>
-        </section>
+
+          {/* Right: 2 Floor Relic Slots (Locked = Dark Silhouette + ?) + Primary Gold CTA */}
+          <div className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto sm:justify-end">
+            <div className="flex items-center gap-2.5">
+              {[activeRelics.mob, activeRelics.boss].map((rel) => {
+                const owned = collectedSet.has(rel.id);
+                return (
+                  <button
+                    key={rel.id}
+                    type="button"
+                    onClick={onOpenBag}
+                    title={
+                      owned
+                        ? `${rel.name} (${rel.tierLabel})`
+                        : `Vật phẩm chưa mở khóa · Tầng ${rel.floor} (${
+                            rel.source === 'mob' ? 'Chặng 2' : 'Chặng 3'
+                          })`
+                    }
+                    className="relative flex h-13 w-13 cursor-pointer items-center justify-center rounded-xl border-2 border-[#C88F2B]/80 bg-[#0F1524]/85 p-1.5 transition hover:border-[#F7C95C] hover:brightness-115 active:scale-95"
+                  >
+                    <img
+                      src={assetUrl(rel.iconKey)}
+                      alt={owned ? rel.name : 'Vật phẩm chưa mở khóa'}
+                      draggable={false}
+                      className={`h-9 w-9 object-contain transition ${
+                        owned
+                          ? 'drop-shadow-[0_2px_8px_rgba(247,201,92,0.55)]'
+                          : 'brightness-0 opacity-45'
+                      }`}
+                    />
+                    {!owned && (
+                      <span className="font-fantasy pointer-events-none absolute inset-0 flex items-center justify-center text-xl font-black text-[#F7C95C] drop-shadow-[0_2px_5px_rgba(0,0,0,0.95)]">
+                        ?
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {activeFloorUnlocked ? (
+              <FantasyButton
+                variant="gold"
+                onClick={() => onSelectFloor(selectedFloor, recommendedStage)}
+                className="min-h-[52px] min-w-[168px]"
+              >
+                VÀO TẦNG {selectedFloor} →
+              </FantasyButton>
+            ) : (
+              <div className="relative flex min-h-[52px] flex-col items-center justify-center px-4 py-2 text-center font-sans text-[11px] font-bold text-[#F7C95C]">
+                <img
+                  src={assetUrl('uiHudPlaque')}
+                  alt=""
+                  draggable={false}
+                  className="pointer-events-none absolute inset-0 h-full w-full object-fill"
+                />
+                <span className="relative z-10">Chốt Tầng {selectedFloor - 1} để mở</span>
+                <span className="relative z-10 text-[10px] font-normal text-[#D6CBB8]">
+                  (hoặc bật Chế độ GV)
+                </span>
+              </div>
+            )}
+          </div>
+        </FantasySafeFrame>
+        </div>
       </main>
     </div>
   );

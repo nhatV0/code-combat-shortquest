@@ -14,7 +14,8 @@ import { soundFx } from '../../game/soundFx';
 import {
   CodeNotePopover,
   FantasyButton,
-  FantasyHudPlaque,
+  FantasySafeFrame,
+  FantasyStageTabs,
   FantasyWideBar,
 } from './FantasyUiKit';
 import { GlossaryCodeLine } from './GlossaryCodeLine';
@@ -275,7 +276,7 @@ export function FloorStage1Blocks({
           }, reducedMotion ? 80 : 480);
         } else {
           triggerStoneRejectFall(
-            `Ra "${actual.replace(/\n/g, ' | ')}", cần "${expected.replace(/\n/g, ' | ')}"`
+            `Output "${actual.replace(/\n/g, ' | ')}", cần "${expected.replace(/\n/g, ' | ')}"`
           );
         }
       } catch {
@@ -325,27 +326,12 @@ export function FloorStage1Blocks({
           ← Bản đồ
         </FantasyButton>
 
-        <FantasyHudPlaque className="px-4">
-          <span className="rounded-md bg-[#F4B942] px-2 py-0.5 font-code text-[11px] font-black text-[#2B1B10]">
-            1. Phiến đá
-          </span>
-          <button
-            type="button"
-            disabled={!canJumpStage2 && !victoryOpen}
-            onClick={() => onSwitchStage(2)}
-            className="min-h-[44px] cursor-pointer rounded-md px-2 font-code text-[11px] font-bold text-[#D6CBB8] hover:text-[#FFF8E7] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            2. La bàn
-          </button>
-          <button
-            type="button"
-            disabled={!canJumpStage3}
-            onClick={() => onSwitchStage(3)}
-            className="min-h-[44px] cursor-pointer rounded-md px-2 font-code text-[11px] font-bold text-[#D6CBB8] hover:text-[#FFF8E7] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            3. Boss
-          </button>
-        </FantasyHudPlaque>
+        <FantasyStageTabs
+          activeStage={1}
+          canStage2={canJumpStage2 || victoryOpen}
+          canStage3={canJumpStage3}
+          onSwitchStage={onSwitchStage}
+        />
 
         <FantasyButton variant="wood" onClick={onOpenBag} className="min-w-[96px]">
           <img src={assetUrl('relicPrismChest')} alt="" className="h-5 w-5 object-contain" />
@@ -363,12 +349,15 @@ export function FloorStage1Blocks({
             <span className="rounded-md bg-[#135D96] px-2 py-0.5 font-code text-[11px] font-bold text-[#FFFFFF]">
               T{floor.floor} · {zoneTitle}
             </span>
-            <span className="font-code text-xs font-bold text-[#34D399]">
-              Ra: {stage1.expectedStdout.replace(/\n/g, ' | ')}
+            <span className="font-sans text-xs font-bold text-[#FFF8E7]">
+              Lựa chọn mảnh cổ ngữ phù hợp để chèn vào phiến đá
+            </span>
+            <span className="font-code text-xs font-extrabold text-[#34D399]">
+              Output: {stage1.expectedStdout.replace(/\n/g, ' | ')}
             </span>
             {stage1.stdinLines && stage1.stdinLines.length > 0 && (
-              <span className="font-code text-[11px] font-semibold text-[#38BDF8]">
-                (Vào: {stage1.stdinLines.join(', ')})
+              <span className="font-code text-[11px] font-bold text-[#38BDF8]">
+                (Input: {stage1.stdinLines.join(', ')})
               </span>
             )}
           </div>
@@ -388,7 +377,7 @@ export function FloorStage1Blocks({
             <CodeNotePopover
               title={`Nhiệm vụ Tầng ${floor.floor} · Bài ${floor.lessonNumber}`}
               body={`${stage1.mission}. Gợi ý: ${stage1.hint}`}
-              sample={`Đầu ra cần đạt: ${stage1.expectedStdout.replace(/\n/g, ' | ')}`}
+              sample={`Output cần đạt: ${stage1.expectedStdout.replace(/\n/g, ' | ')}`}
               triggerLabel="?"
             />
           </div>
@@ -396,25 +385,22 @@ export function FloorStage1Blocks({
 
         {/* Puzzle Stage: Rune Stone Tablet + Rune Tray */}
         <section className="grid flex-1 grid-cols-1 items-start gap-4 lg:grid-cols-12">
-          {/* Center/Left: Ornate Rune Stone Tablet Frame */}
-          <div className="relative flex min-h-[250px] flex-col justify-center px-6 py-7 sm:min-h-[300px] sm:px-10 sm:py-9 lg:col-span-7">
-            <img
-              src={assetUrl('propRuneTabletFrame')}
-              alt=""
-              draggable={false}
-              className={`pointer-events-none absolute inset-0 h-full w-full object-fill transition-all duration-300 ${
-                scanPhase === 'pass'
-                  ? 'drop-shadow-[0_0_24px_rgba(52,211,153,0.85)]'
-                  : scanPhase === 'reject' || scanPhase === 'loop'
-                  ? 'drop-shadow-[0_0_22px_rgba(251,113,133,0.85)]'
-                  : 'drop-shadow-[0_14px_30px_rgba(0,0,0,0.6)]'
-              }`}
-            />
-
-            <div className="relative z-10 flex flex-col gap-2">
+          {/* Center/Left: Ornate Rune Stone Tablet Frame (Decoupled Safe-Area) */}
+          <FantasySafeFrame
+            frameKey="propRuneTabletFrame"
+            className="flex min-h-[250px] flex-col justify-center sm:min-h-[300px] lg:col-span-7"
+            artClassName={`transition-all duration-300 ${
+              scanPhase === 'pass'
+                ? 'drop-shadow-[0_0_24px_rgba(52,211,153,0.85)]'
+                : scanPhase === 'reject' || scanPhase === 'loop'
+                ? 'drop-shadow-[0_0_22px_rgba(251,113,133,0.85)]'
+                : 'drop-shadow-[0_14px_30px_rgba(0,0,0,0.6)]'
+            }`}
+            contentClassName="flex flex-col gap-2"
+          >
               {assembledEntries.length === 0 ? (
-                <div className="py-10 text-center font-code text-xs font-bold text-[#D6CBB8]/90">
-                  Chạm mảnh cổ ngữ để ghép lên Phiến Đá
+                <div className="py-10 text-center font-sans text-xs font-bold text-[#D6CBB8]/95">
+                  Lựa chọn mảnh cổ ngữ phù hợp để chèn vào phiến đá
                 </div>
               ) : (
                 assembledEntries.map((entry, idx) => {
@@ -505,8 +491,7 @@ export function FloorStage1Blocks({
                   </FantasyButton>
                 </div>
               )}
-            </div>
-          </div>
+          </FantasySafeFrame>
 
           {/* Right / Bottom: Rune Block Selection Tray */}
           <div className="flex flex-col gap-2 lg:col-span-5">

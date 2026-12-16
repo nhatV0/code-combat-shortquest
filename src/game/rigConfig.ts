@@ -96,6 +96,27 @@ export const BOT_RIG_SPEC: CharacterRigSpec = {
   ],
 };
 
+// Exact locked coordinates approved in step-game-3 (v6_rig_tuner_demo.html)
+export const TRAINING_PILLAR_RIG_SPEC: CharacterRigSpec = {
+  id: 'bot',
+  accent: '#38BDF8',
+  facing: -1,
+  idlePeriod: 2.8,
+  sockets: {
+    rootShadow: { x: 50.0, y: 94.0 },
+    neck: { x: 49.5, y: 28.5 },
+    shoulderNear: { x: 55.0, y: 45.0 },
+    shoulderFar: { x: 42.0, y: 45.0 },
+    muzzle: { x: 38.0, y: 49.0 },
+  },
+  parts: [
+    { id: 'pillar_aura_back', assetKey: 'pillarAuraBack', left: 50.0, top: 55.2, width: 59.5, pivotX: 50.0, pivotY: 50.0, z: 20, rot: 0, lag: 0.12 },
+    { id: 'pillar_base', assetKey: 'pillarBase', left: 50.0, top: 81.9, width: 38.1, pivotX: 50.0, pivotY: 85.0, z: 22, rot: 0, lag: 0.0 },
+    { id: 'pillar_trunk_core', assetKey: 'pillarTrunkCore', left: 48.6, top: 74.7, width: 31.4, pivotX: 50.0, pivotY: 92.0, z: 26, rot: 0, lag: 0.0 },
+    { id: 'pillar_crest_top', assetKey: 'pillarCrestTop', left: 49.5, top: 28.5, width: 21.9, pivotX: 50.0, pivotY: 85.0, z: 30, rot: 0, lag: 0.08 },
+  ],
+};
+
 export const OUTPUT_GATE_SPEC = {
   centerX: 50.0,
   centerY: 52.0,

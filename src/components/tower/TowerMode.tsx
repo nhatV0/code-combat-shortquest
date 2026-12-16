@@ -17,6 +17,7 @@ import {
 import { FloorBossDuel } from './FloorBossDuel';
 import { FloorStage1Blocks } from './FloorStage1Blocks';
 import { FloorStage2DebugMob } from './FloorStage2DebugMob';
+import { GlossaryUnlockProvider } from './GlossaryCodeLine';
 import { RelicBagModal } from './RelicBagModal';
 import { TowerClimbMapView } from './TowerClimbMapView';
 
@@ -174,7 +175,10 @@ export function TowerMode({
   const totalStars = getTotalTowerStars(towerSave);
 
   return (
-    <>
+    <GlossaryUnlockProvider
+      collectedRelicIds={towerSave.collectedRelicIds}
+      unlockAll={towerSave.teacherUnlockAll}
+    >
       {view === 'MAP' && (
         <TowerClimbMapView
           towerSave={towerSave}
@@ -347,6 +351,6 @@ export function TowerMode({
           </motion.button>
         )}
       </AnimatePresence>
-    </>
+    </GlossaryUnlockProvider>
   );
 }

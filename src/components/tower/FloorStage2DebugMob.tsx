@@ -6,7 +6,6 @@ import type { FloorV4ActionSpec } from '../../data/tower/towerV4Data';
 import {
   buildStage2CompassGears,
   getZoneBgKey,
-  getZoneSceneTitle,
 } from '../../data/tower/towerV5Enhancements';
 import type { TowerFloorSpec } from '../../data/tower/types';
 import { executePythonScript } from '../../engine/pythonRunner';
@@ -14,8 +13,9 @@ import { soundFx } from '../../game/soundFx';
 import {
   CodeNotePopover,
   FantasyButton,
-  FantasyHudPlaque,
   FantasyPillBox,
+  FantasySafeFrame,
+  FantasyStageTabs,
 } from './FantasyUiKit';
 import { FloorLootLayer } from './FloorLootLayer';
 import { GlossaryCodeLine } from './GlossaryCodeLine';
@@ -62,17 +62,17 @@ export function FloorStage2DebugMob({
 }: FloorStage2DebugMobProps) {
   const stage2 = v4Spec.stage2;
   const zoneBgKey = getZoneBgKey(floor.floor);
-  const zoneTitle = getZoneSceneTitle(floor.floor);
   const gears = useMemo(() => buildStage2CompassGears(floor.floor), [floor.floor]);
 
+  // Sequential progression: solve Compass 1 -> automatically advance to Compass 2 -> Victory!
   const [activeGearIdx, setActiveGearIdx] = useState(0);
-  // Cumulative degrees per gear so rotation smoothly goes clockwise without snapping backward across 360->0
   const [rotDegs, setRotDegs] = useState<number[]>(() => gears.map((g) => g.initialDir * 90));
   const [gearStates, setGearStates] = useState<Array<'idle' | 'ok' | 'err'>>(() =>
     gears.map(() => 'idle')
   );
   const [wrongAttempts, setWrongAttempts] = useState(0);
   const [feedbackTip, setFeedbackTip] = useState<string | null>(null);
+  const [advancing, setAdvancing] = useState(false);
   const [victoryOpen, setVictoryOpen] = useState(false);
   const [awardedStars, setAwardedStars] = useState(earnedStars);
   const [droppedRelics, setDroppedRelics] = useState<TowerRelicSpec[]>([]);
@@ -80,22 +80,48 @@ export function FloorStage2DebugMob({
 
   const earnedStarsRef = useRef(earnedStars);
   earnedStarsRef.current = earnedStars;
+  const errTimerRef = useRef<number | null>(null);
+  const advanceTimerRef = useRef<number | null>(null);
+
+  const clearErrTimer = useCallback(() => {
+    if (errTimerRef.current !== null) {
+      window.clearTimeout(errTimerRef.current);
+      errTimerRef.current = null;
+    }
+  }, []);
+
+  const clearAdvanceTimer = useCallback(() => {
+    if (advanceTimerRef.current !== null) {
+      window.clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearErrTimer();
+      clearAdvanceTimer();
+    };
+  }, [clearErrTimer, clearAdvanceTimer]);
 
   useEffect(() => {
     setAwardedStars((prev) => Math.max(prev, earnedStars));
   }, [earnedStars]);
 
   const resetStage = useCallback(() => {
+    clearErrTimer();
+    clearAdvanceTimer();
     setActiveGearIdx(0);
     setRotDegs(gears.map((g) => g.initialDir * 90));
     setGearStates(gears.map(() => 'idle'));
     setWrongAttempts(0);
     setFeedbackTip(null);
+    setAdvancing(false);
     setVictoryOpen(false);
     setAwardedStars(earnedStarsRef.current);
     setDroppedRelics([]);
     setHasRotatedOnce(false);
-  }, [gears]);
+  }, [gears, clearErrTimer, clearAdvanceTimer]);
 
   useEffect(() => {
     resetStage();
@@ -107,7 +133,9 @@ export function FloorStage2DebugMob({
   const activeState = gearStates[activeGearIdx] ?? 'idle';
 
   const rotateActiveBy90 = () => {
-    if (victoryOpen) return;
+    if (victoryOpen || advancing) return;
+    // Immediately dismiss any active 3s error banner when player rotates to retry
+    clearErrTimer();
     soundFx.playCompassClick();
     setHasRotatedOnce(true);
     setRotDegs((prev) => prev.map((d, i) => (i === activeGearIdx ? d + 90 : d)));
@@ -116,9 +144,10 @@ export function FloorStage2DebugMob({
   };
 
   const rotateActiveToDir = (targetDir: 0 | 1 | 2 | 3) => {
-    if (victoryOpen) return;
+    if (victoryOpen || advancing) return;
     const diff = (targetDir - activeDir + 4) % 4;
     if (diff === 0) return;
+    clearErrTimer();
     soundFx.playCompassClick();
     setHasRotatedOnce(true);
     setRotDegs((prev) => prev.map((d, i) => (i === activeGearIdx ? d + diff * 90 : d)));
@@ -126,26 +155,49 @@ export function FloorStage2DebugMob({
     setFeedbackTip(null);
   };
 
-  const handleApproveAll = () => {
-    if (victoryOpen) return;
+  const handleApproveCurrent = () => {
+    if (victoryOpen || advancing || !activeGear) return;
+    clearErrTimer();
 
-    const nextStates: Array<'idle' | 'ok' | 'err'> = gears.map((g, idx) => {
-      const deg = rotDegs[idx] ?? 0;
-      const dir = (((Math.round(deg / 90) % 4) + 4) % 4) as 0 | 1 | 2 | 3;
-      return dir === g.correctDir ? 'ok' : 'err';
-    });
-    setGearStates(nextStates);
-
-    const firstWrongIdx = nextStates.findIndex((s) => s === 'err');
-    if (firstWrongIdx >= 0) {
+    const isCorrect = activeDir === activeGear.correctDir;
+    if (!isCorrect) {
       setWrongAttempts((w) => w + 1);
-      setActiveGearIdx(firstWrongIdx);
-      setFeedbackTip(gears[firstWrongIdx].fixTip);
+      setGearStates((prev) => prev.map((st, i) => (i === activeGearIdx ? 'err' : st)));
+      setFeedbackTip(activeGear.fixTip);
       soundFx.playStoneFallReject();
+
+      // Auto-dismiss error notice & reset red ring back to ready state after 3 seconds!
+      const idxAtFail = activeGearIdx;
+      errTimerRef.current = window.setTimeout(() => {
+        errTimerRef.current = null;
+        setFeedbackTip(null);
+        setGearStates((prev) =>
+          prev.map((st, i) => (i === idxAtFail && st === 'err' ? 'idle' : st))
+        );
+      }, 3000);
       return;
     }
 
-    // All gears match! Verify full corrected Python script safely in try/catch
+    // Current compass solved! Turn ring Emerald-Gold
+    setGearStates((prev) => prev.map((st, i) => (i === activeGearIdx ? 'ok' : st)));
+    setFeedbackTip(null);
+    soundFx.playStarPop(activeGearIdx);
+
+    // If there is a next compass, advance sequentially after brief emerald confirmation
+    if (activeGearIdx + 1 < gears.length) {
+      setAdvancing(true);
+      advanceTimerRef.current = window.setTimeout(
+        () => {
+          advanceTimerRef.current = null;
+          setActiveGearIdx((idx) => Math.min(gears.length - 1, idx + 1));
+          setAdvancing(false);
+        },
+        reducedMotion ? 120 : 680
+      );
+      return;
+    }
+
+    // All sequential compasses solved! Verify complete corrected Python script safely
     const selectedByLine = new Map<number, string>();
     gears.forEach((g, idx) => {
       const dir = (((Math.round((rotDegs[idx] ?? 0) / 90) % 4) + 4) % 4) as 0 | 1 | 2 | 3;
@@ -155,12 +207,11 @@ export function FloorStage2DebugMob({
     try {
       executePythonScript(fullCode, { stdinLines: stage2.stdinLines, maxSteps: 600 });
     } catch {
-      // Safe guard so completion never freezes
+      // Guard so stage completion never freezes
     }
 
     const stars = wrongAttempts === 0 ? 3 : wrongAttempts <= 2 ? 2 : 1;
     setAwardedStars((prev) => Math.max(prev, stars));
-    setFeedbackTip(null);
     setDroppedRelics([mobRelic]);
     onStageComplete(stars);
     setVictoryOpen(true);
@@ -172,6 +223,8 @@ export function FloorStage2DebugMob({
       : activeState === 'err'
       ? 'propCompassRingRed'
       : 'propCompassRing';
+
+  const expectedOutInline = stage2.expectedStdout.replace(/\n/g, ' | ');
 
   // Floor 1 Guided Pointer
   let guideTarget: string | null = null;
@@ -202,7 +255,7 @@ export function FloorStage2DebugMob({
         <div className="absolute inset-0 bg-gradient-to-b from-[#0F172A]/55 via-[#0F172A]/25 to-[#0F172A]/72" />
       </div>
 
-      {/* Full-viewport Floor Relic Drop Layer: lands on lower stone floor (82-88%) and flies straight into top-right Bag (5%) */}
+      {/* Full-viewport Floor Relic Drop Layer */}
       <div className="pointer-events-none fixed inset-0 z-[62]">
         <FloorLootLayer
           drops={droppedRelics}
@@ -219,26 +272,12 @@ export function FloorStage2DebugMob({
           ← Bản đồ
         </FantasyButton>
 
-        <FantasyHudPlaque className="px-4">
-          <button
-            type="button"
-            onClick={() => onSwitchStage(1)}
-            className="min-h-[44px] cursor-pointer rounded-md px-2 font-code text-[11px] font-bold text-[#D6CBB8] hover:text-[#FFF8E7]"
-          >
-            1. Phiến đá
-          </button>
-          <span className="rounded-md bg-[#F4B942] px-2 py-0.5 font-code text-[11px] font-black text-[#2B1B10]">
-            2. La bàn
-          </span>
-          <button
-            type="button"
-            disabled={!canJumpStage3 && !victoryOpen}
-            onClick={() => onSwitchStage(3)}
-            className="min-h-[44px] cursor-pointer rounded-md px-2 font-code text-[11px] font-bold text-[#D6CBB8] hover:text-[#FFF8E7] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            3. Boss
-          </button>
-        </FantasyHudPlaque>
+        <FantasyStageTabs
+          activeStage={2}
+          canStage2={true}
+          canStage3={canJumpStage3 || victoryOpen}
+          onSwitchStage={onSwitchStage}
+        />
 
         <FantasyButton variant="wood" onClick={onOpenBag} className="min-w-[96px]">
           <img src={assetUrl('relicPrismChest')} alt="" className="h-5 w-5 object-contain" />
@@ -249,67 +288,62 @@ export function FloorStage2DebugMob({
       </header>
 
       {/* Main Vertical Flow (Optimized for BOTH 375px Mobile Portrait & Desktop 1280px!) */}
-      <main className="relative z-10 mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-between gap-3 px-3 py-2.5 sm:px-5">
-        {/* Quest Scroll (prop_quest_scroll.png) — text strictly padded 20% clear of wooden rollers! */}
-        <section className="relative flex min-h-[118px] w-full max-w-[540px] items-center justify-center px-[20%] py-5 text-center text-[#2B1B10] sm:min-h-[132px] sm:py-6">
-          <img
-            src={assetUrl('propQuestScroll')}
-            alt=""
-            draggable={false}
-            className="pointer-events-none absolute inset-0 h-full w-full object-fill drop-shadow-[0_10px_24px_rgba(0,0,0,0.55)]"
-          />
-          <div className="relative z-10 flex w-full flex-col items-center gap-1">
-            <div className="flex flex-wrap items-center justify-center gap-1.5">
-              <span className="rounded bg-[#135D96] px-1.5 py-0.5 font-code text-[10px] font-bold text-[#FFFFFF]">
-                T{floor.floor} · {zoneTitle}
+      <main className="relative z-10 mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-between gap-2.5 px-3 py-2.5 sm:px-5">
+        {/* Decoupled Safe-Area Quest Scroll + External Fantasy ? Hint Button (ZERO text bleed on Mobile 375px!) */}
+        <div className="flex w-full max-w-[600px] items-center justify-center gap-1.5 sm:gap-2.5">
+          <FantasySafeFrame
+            frameKey="propQuestScroll"
+            className="flex min-h-[126px] flex-1 items-center justify-center text-center text-[#2B1B10] sm:min-h-[138px]"
+            artClassName="drop-shadow-[0_10px_24px_rgba(0,0,0,0.55)]"
+            contentClassName="flex flex-col items-center justify-center gap-1.5"
+          >
+            <p className="font-sans text-xs leading-snug font-extrabold text-[#2B1B10] sm:text-sm">
+              Xoay la bàn chọn dòng sửa đúng để{' '}
+              <span className="font-code text-[#147249]">Output: {expectedOutInline}</span>
+            </p>
+            {stage2.stdinLines && stage2.stdinLines.length > 0 && (
+              <span className="font-code text-[11px] font-bold text-[#0369A1]">
+                Input: {stage2.stdinLines.join(', ')}
               </span>
-              <span className="font-code text-[11px] font-extrabold text-[#147249]">
-                Ra: {stage2.expectedStdout.replace(/\n/g, ' | ')}
-              </span>
-              <CodeNotePopover
-                title={`Cuộn Đề · Dòng ${activeGear?.lineNo ?? 1}`}
-                body={`${stage2.mission}. Gợi ý: ${stage2.hint}`}
-                sample={`Đoạn mã lỗi hiện tại: ${activeGear?.buggyText.trim() ?? ''}`}
-                triggerLabel="?"
+            )}
+            <div className="max-w-full overflow-x-auto rounded-lg border border-[#B53024]/30 bg-[#B53024]/8 px-2.5 py-0.5 font-code text-xs font-extrabold text-[#9F1239] sm:text-sm">
+              <GlossaryCodeLine
+                code={activeGear?.buggyText.trim() ?? ''}
+                tone="light"
               />
             </div>
-            <p className="text-xs leading-snug font-bold text-[#2B1B10] sm:text-sm">
-              Dòng {activeGear?.lineNo}:{' '}
-              <span className="font-code text-[#B53024]">{activeGear?.buggyText.trim()}</span>
-            </p>
-          </div>
-        </section>
+          </FantasySafeFrame>
 
-        {/* Multi-Gear Selector Strip (when floor has 2+ compass gears) */}
+          <CodeNotePopover
+            title={`Gợi ý Cuộn Trục · La bàn ${activeGearIdx + 1}/${gears.length}`}
+            body={`${stage2.mission}. ${stage2.hint}`}
+            sample={`Output: ${expectedOutInline}`}
+            triggerLabel="?"
+          />
+        </div>
+
+        {/* Sequential Progress Pill (Non-clickable: solves La bàn 1 -> La bàn 2 in strict order!) */}
         {gears.length > 1 && (
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            {gears.map((g, idx) => {
-              const st = gearStates[idx];
-              const isCur = idx === activeGearIdx;
-              return (
-                <FantasyPillBox
-                  key={g.lineNo}
-                  active={isCur}
-                  tone={st === 'ok' ? 'ok' : st === 'err' ? 'err' : 'default'}
-                  onClick={() => setActiveGearIdx(idx)}
-                  className="min-w-[116px]"
-                >
+          <div className="flex items-center justify-center gap-2">
+            <FantasyPillBox active={true} tone={activeState === 'idle' ? 'default' : activeState}>
+              <span className="font-sans text-xs font-extrabold text-[#F7C95C]">
+                La bàn {activeGearIdx + 1} / {gears.length}
+              </span>
+              <span className="ml-1 inline-flex items-center gap-1">
+                {gears.map((g, idx) => (
                   <span
-                    className={`font-code text-xs font-extrabold ${
-                      st === 'ok'
-                        ? 'text-[#34D399]'
-                        : st === 'err'
-                        ? 'text-[#FDA4AF]'
-                        : isCur
-                        ? 'text-[#F7C95C]'
-                        : 'text-[#D6CBB8]'
+                    key={g.lineNo}
+                    className={`h-2.5 w-2.5 rounded-full border ${
+                      gearStates[idx] === 'ok'
+                        ? 'border-[#34D399] bg-[#34D399]'
+                        : idx === activeGearIdx
+                        ? 'border-[#F7C95C] bg-[#F4B942]'
+                        : 'border-[#94A3B8]/60 bg-[#1E2538]'
                     }`}
-                  >
-                    La bàn {idx + 1} (D{g.lineNo})
-                  </span>
-                </FantasyPillBox>
-              );
-            })}
+                  />
+                ))}
+              </span>
+            </FantasyPillBox>
           </div>
         )}
 
@@ -347,7 +381,7 @@ export function FloorStage2DebugMob({
 
             {/* MIDDLE ROW: WEST (dir = 3) | 3-LAYER COMPASS RIG | EAST (dir = 1) */}
             <div className="flex w-full items-center justify-center gap-1.5 sm:gap-4">
-              {/* WEST Option (dir = 3): compact direction pill on <sm mobile (full code shown in dedicated mobile plaque below), full code on sm:+ desktop */}
+              {/* WEST Option (dir = 3) */}
               <div className="flex flex-1 justify-end">
                 <FantasyPillBox
                   active={activeDir === 3}
@@ -390,7 +424,6 @@ export function FloorStage2DebugMob({
                 transition={{ duration: 0.36 }}
                 className="relative flex h-[168px] w-[168px] shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-[#F7C95C] sm:h-[224px] sm:w-[224px]"
               >
-                {/* Layer 1 (z:15): Symmetrical Spinning Brass Gear */}
                 <motion.img
                   src={assetUrl('propCompassGear')}
                   alt=""
@@ -405,7 +438,6 @@ export function FloorStage2DebugMob({
                   className="pointer-events-none absolute z-[15] h-[66%] w-[66%] object-contain"
                 />
 
-                {/* Layer 2 (z:20): Harmonized Ring (Gold / Emerald-Gold Đúng / Ruby-Gold Sai) */}
                 <img
                   src={assetUrl(activeRingKey)}
                   alt=""
@@ -413,7 +445,6 @@ export function FloorStage2DebugMob({
                   className="pointer-events-none relative z-[20] h-full w-full object-contain drop-shadow-[0_10px_22px_rgba(0,0,0,0.55)]"
                 />
 
-                {/* Layer 3 (z:25 TOP): Separated Sapphire Needle + Hub Cap ON TOP OF RING */}
                 <motion.img
                   src={assetUrl('propCompassNeedle')}
                   alt=""
@@ -488,7 +519,7 @@ export function FloorStage2DebugMob({
               </FantasyPillBox>
             </div>
 
-            {/* Dedicated Mobile Portrait (<sm) Full-Width Active Code Plaque — ZERO horizontal overflow on 320px/375px! */}
+            {/* Dedicated Mobile Portrait (<sm) Full-Width Active Code Plaque */}
             <div className="mt-1 flex w-full justify-center sm:hidden">
               <FantasyPillBox
                 active={true}
@@ -504,31 +535,35 @@ export function FloorStage2DebugMob({
           </section>
         )}
 
-        {/* Wrong Compass Feedback Strip (only when wrong) */}
+        {/* Wrong Compass Feedback Strip (Auto-dismisses after 3s or immediately on rotate!) */}
         {feedbackTip && (
-          <div className="rounded-xl border-2 border-[#FB7185] bg-[#4C0519]/92 px-3.5 py-1.5 text-center font-code text-xs font-bold text-[#FECDD3] shadow">
+          <div className="max-w-[520px] rounded-xl border-2 border-[#FB7185] bg-[#4C0519]/92 px-4 py-2 text-center font-sans text-xs font-bold text-[#FECDD3] shadow">
             {feedbackTip}
           </div>
         )}
 
-        {/* Bottom Fantasy Controls (clean clearance below South option!) */}
+        {/* Bottom Fantasy Controls */}
         <footer className="flex flex-wrap items-center justify-center gap-3 pb-2">
-          <FantasyButton variant="wood" onClick={rotateActiveBy90} disabled={victoryOpen}>
+          <FantasyButton
+            variant="wood"
+            onClick={rotateActiveBy90}
+            disabled={victoryOpen || advancing}
+          >
             XOAY +90°
           </FantasyButton>
           <FantasyButton
             variant="gold"
             guideTarget="compass-approve-btn"
-            onClick={handleApproveAll}
-            disabled={victoryOpen}
+            onClick={handleApproveCurrent}
+            disabled={victoryOpen || advancing}
             className="min-w-[164px]"
           >
-            CHẤP THUẬN
+            {advancing ? 'CHUYỂN LA BÀN...' : 'CHẤP THUẬN'}
           </FantasyButton>
         </footer>
       </main>
 
-      {/* End-of-Stage Celebration Modal (Sequential 1->2->3 Star Light-Up + Earned Zone Relic!) */}
+      {/* End-of-Stage Celebration Modal */}
       <StageVictoryModal
         open={victoryOpen}
         title="KHỚP LA BÀN CỔ NGỮ!"
@@ -536,7 +571,7 @@ export function FloorStage2DebugMob({
         stars={awardedStars || 3}
         earnedRelic={mobRelic}
         collectedRelicCount={collectedRelicCount}
-        nextLabel="CHẶNG 3 · ĐẤU BOSS →"
+        nextLabel="CHẶNG 3 · TRỤ LUYỆN →"
         reducedMotion={reducedMotion}
         onReplay={resetStage}
         onNext={onNextStage}

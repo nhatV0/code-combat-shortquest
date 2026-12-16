@@ -184,3 +184,27 @@ body,
 .fantasy-map-scroll::-webkit-scrollbar {
   display: none;
 }
+
+/* ==========================================================================
+   v6.0.0 Vietnamese Typography Lock & Anti-Overflow Safe-Area Rules (Append-Only)
+   ========================================================================== */
+:root {
+  --font-ui: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-code: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-fantasy-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
+}
+
+html,
+body {
+  font-family: var(--font-ui);
+  font-synthesis: none;
+}
+
+.font-fantasy {
+  font-family: var(--font-fantasy-display);
+  font-synthesis: none;
+}
+
+.font-sans {
+  font-family: var(--font-ui);
+}

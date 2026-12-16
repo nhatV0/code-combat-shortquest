@@ -33,6 +33,7 @@ export class ActRunner {
   public shakeAmp = 0;
   public shakeX = 0;
   public shakeY = 0;
+  public pillarShakeAmp = 0;
   private shakeSeed = 1337;
 
   setPose(faction: 'player' | 'bot', pose: RigPose, nowSec: number): void {
@@ -49,7 +50,10 @@ export class ActRunner {
     this.shakeAmp = Math.max(this.shakeAmp, shakePx);
     this.freezeRemainingSec = Math.max(this.freezeRemainingSec, hitStopSec);
     if (target === 'player' || target === 'both') this.playerHitFlashFrames = 2;
-    if (target === 'bot' || target === 'both') this.botHitFlashFrames = 2;
+    if (target === 'bot' || target === 'both') {
+      this.botHitFlashFrames = 2;
+      this.pillarShakeAmp = Math.max(this.pillarShakeAmp, 14.0);
+    }
   }
 
   resetAll(): void {
@@ -61,6 +65,7 @@ export class ActRunner {
     this.shakeAmp = 0;
     this.shakeX = 0;
     this.shakeY = 0;
+    this.pillarShakeAmp = 0;
   }
 
   step(dt: number, reducedMotion: boolean): boolean {
@@ -69,7 +74,14 @@ export class ActRunner {
       this.shakeAmp = 0;
       this.shakeX = 0;
       this.shakeY = 0;
+      this.pillarShakeAmp = 0;
       return false;
+    }
+
+    if (this.pillarShakeAmp > 0.12) {
+      this.pillarShakeAmp *= Math.pow(0.018, dt);
+    } else {
+      this.pillarShakeAmp = 0;
     }
 
     if (this.playerHitFlashFrames > 0) this.playerHitFlashFrames--;
@@ -115,6 +127,39 @@ export class ActRunner {
     const pose = faction === 'player' ? this.playerPose : this.botPose;
     const poseStart = faction === 'player' ? this.playerPoseStart : this.botPoseStart;
     const elapsed = Math.max(0, nowSec - poseStart);
+
+    // Training Pillar Rig specialized physics (Base stays 100% planted; Trunk pivots around 50/92% socket on hit!)
+    if (partId.startsWith('pillar_')) {
+      if (partId === 'pillar_base') {
+        return { ...IDLE_RESET_TRANSFORM };
+      }
+      if (partId === 'pillar_aura_back') {
+        const pulse = 0.96 + 0.05 * Math.sin(nowSec * 2.4);
+        return {
+          x: 0,
+          y: 0,
+          rotate: (nowSec * 18) % 360,
+          scale: 1,
+          scaleX: pulse,
+          scaleY: pulse,
+        };
+      }
+      if (partId === 'pillar_trunk_core') {
+        let rot = Math.sin(nowSec * 36) * this.pillarShakeAmp;
+        if (pose === 'crash') rot += 13;
+        else if (pose === 'telegraph') rot += Math.sin(nowSec * 18) * 1.8;
+        else if (pose === 'strike' && elapsed < 0.45) {
+          rot -= Math.sin((elapsed / 0.45) * Math.PI) * 7.5;
+        }
+        return { x: 0, y: 0, rotate: rot, scale: 1, scaleX: 1, scaleY: 1 };
+      }
+      if (partId === 'pillar_crest_top') {
+        let rot = Math.sin((nowSec - 0.05) * 36) * this.pillarShakeAmp * 1.35;
+        const dy = Math.sin((nowSec - lagSec) * 2.5) * 1.4;
+        if (pose === 'crash') rot += 19;
+        return { x: 0, y: dy, rotate: rot, scale: 1, scaleX: 1, scaleY: 1 };
+      }
+    }
 
     const lagT = nowSec - lagSec;
     const wave = Math.sin((lagT / idlePeriod) * Math.PI * 2);

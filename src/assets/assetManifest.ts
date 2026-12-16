@@ -1,5 +1,5 @@
 export const ASSET_BASE_URL = import.meta.env.BASE_URL || './';
-export const ASSET_VERSION = '20261215a';
+export const ASSET_VERSION = '20261216a';
 
 export const ASSETS = {
   // Fantasy Kingdom Login, City & Tower v3/v4 (16 runtime assets)
@@ -40,6 +40,15 @@ export const ASSETS = {
   uiBoxWideBar: 'fantasy/ui_box_wide_bar.png',
   uiPanelSquareCard: 'fantasy/ui_panel_square_card.png',
   uiPanelModalLg: 'fantasy/ui_panel_modal_lg.png',
+
+  // Tower v6.0.0: 3 New Fantasy UI Buttons + 4-Layer Training Pillar Rig (7 runtime assets)
+  uiBtnHintQuestion: 'fantasy/ui_btn_hint_question.png',
+  uiTabStageActive: 'fantasy/ui_tab_stage_active.png',
+  uiTabStageIdle: 'fantasy/ui_tab_stage_idle.png',
+  pillarAuraBack: 'rigs/training_pillar/pillar_aura_back.png',
+  pillarBase: 'rigs/training_pillar/pillar_base.png',
+  pillarTrunkCore: 'rigs/training_pillar/pillar_trunk_core.png',
+  pillarCrestTop: 'rigs/training_pillar/pillar_crest_top.png',
 
   // Tower v5.0.0: 26 Unique Material-Tiered Relic Icons (Village -> Bridge -> Gate -> Castle)
   relic16Mob: 'fantasy/relics/relic_16_mob.png',

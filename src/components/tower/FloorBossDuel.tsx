@@ -16,6 +16,7 @@ import {
   FantasyButton,
   FantasyHudPlaque,
   FantasyPillBox,
+  FantasyStageTabs,
   FantasyWideBar,
 } from './FantasyUiKit';
 import { FloorLootLayer } from './FloorLootLayer';
@@ -483,6 +484,7 @@ export function FloorBossDuel({
           ref={arenaRef}
           assets={assets}
           bgAssetKey={zoneBgKey}
+          opponentKind="training_pillar"
           reducedMotion={reducedMotion}
           playerAuraActive={combo >= 2 || fsm === 'BOSS_VICTORY'}
           botBossActive={true}
@@ -527,35 +529,31 @@ export function FloorBossDuel({
             </FantasyHudPlaque>
           </div>
 
-          {/* Center: Stage Switcher + Boss Name + Timer Plaque */}
+          {/* Center: Fantasy 3-Stage Tabs + Timer Plaque */}
           <div className="flex flex-col items-center gap-1">
-            <FantasyHudPlaque className="px-3">
-              <button
-                type="button"
-                onClick={() => onSwitchStage(1)}
-                className="pointer-events-auto hidden min-h-[44px] cursor-pointer items-center px-1.5 font-code text-[11px] font-bold text-[#D6CBB8] hover:text-[#FFF8E7] md:inline-flex"
-              >
-                1.Đá
-              </button>
-              <button
-                type="button"
-                onClick={() => onSwitchStage(2)}
-                className="pointer-events-auto hidden min-h-[44px] cursor-pointer items-center px-1.5 font-code text-[11px] font-bold text-[#D6CBB8] hover:text-[#FFF8E7] md:inline-flex"
-              >
-                2.La bàn
-              </button>
-              <span className="inline-flex items-center gap-1 font-code text-xs font-extrabold text-[#F7C95C]">
-                <img src={assetUrl('iconBoss')} alt="" className="h-4 w-3.5 object-contain" />
-                T{floor.floor} · {boss.bossName}
-              </span>
-              <span
-                className={`font-code text-xs font-black tabular-nums ${
-                  showTelegraph ? 'text-[#FB7185]' : 'text-[#FFF8E7]'
-                }`}
-              >
-                {timeLeft}s
-              </span>
-            </FantasyHudPlaque>
+            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5">
+              <div className="hidden md:block">
+                <FantasyStageTabs
+                  activeStage={3}
+                  canStage2={true}
+                  canStage3={true}
+                  onSwitchStage={onSwitchStage}
+                  compact={true}
+                />
+              </div>
+              <FantasyHudPlaque className="px-3">
+                <span className="inline-flex items-center gap-1 font-code text-xs font-extrabold text-[#F7C95C]">
+                  T{floor.floor} · Trụ Luyện
+                </span>
+                <span
+                  className={`font-code text-xs font-black tabular-nums ${
+                    showTelegraph ? 'text-[#FB7185]' : 'text-[#FFF8E7]'
+                  }`}
+                >
+                  {timeLeft}s
+                </span>
+              </FantasyHudPlaque>
+            </div>
 
             <div className="h-1.5 w-28 overflow-hidden rounded-full border border-[#C88F2B]/60 bg-[#1E2538] sm:w-40">
               <div
@@ -592,7 +590,7 @@ export function FloorBossDuel({
                     transition={reducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 260, damping: 28 }}
                   />
                 </div>
-                <span className="font-code text-[10px] font-bold text-[#FDA4AF]">BOSS {botHp}</span>
+                <span className="font-code text-[10px] font-bold text-[#FDA4AF]">TRỤ {botHp}</span>
               </div>
             </FantasyHudPlaque>
 
@@ -664,7 +662,7 @@ export function FloorBossDuel({
             />
             <img src={assetUrl('iconBoss')} alt="" className="relative z-10 h-14 w-14 object-contain" />
             <h2 className="font-fantasy relative z-10 text-xl font-bold text-[#FDA4AF]">
-              {boss.bossName.toUpperCase()} VẪN ĐỨNG VỮNG!
+              TRỤ LUYỆN TẦNG {floor.floor} VẪN ĐỨNG VỮNG!
             </h2>
             <div className="relative z-10 flex flex-wrap justify-center gap-3">
               <FantasyButton variant="wood" onClick={onBackMap}>
@@ -691,11 +689,11 @@ export function FloorBossDuel({
                   className="text-xs font-extrabold sm:text-sm"
                 />
                 <CodeNotePopover
-                  title={`Đề Boss Tầng ${floor.floor} · Bài ${floor.lessonNumber}`}
+                  title={`Thử thách Trụ Luyện Tầng ${floor.floor} · Bài ${floor.lessonNumber}`}
                   body={boss.promptShort}
                   sample={boss.examples
                     .slice(0, 2)
-                    .map((ex) => `${ex.inputLabel} → ${ex.outputLabel}`)
+                    .map((ex) => `Input: ${ex.inputLabel} → Output: ${ex.outputLabel}`)
                     .join(' | ')}
                   triggerLabel="?"
                 />
@@ -838,7 +836,7 @@ export function FloorBossDuel({
         active={tutOpen && fsm === 'CODING_ACTIVE'}
         targetId="boss-run-btn"
         label="Chỉnh code rồi bấm ĐUA!"
-        stepText="Đấu Boss"
+        stepText="Trụ Luyện"
         onSkip={handleTutorialDismiss}
       />
     </div>

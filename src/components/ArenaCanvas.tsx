@@ -5,6 +5,7 @@ import {
   BOT_RIG_SPEC,
   OUTPUT_GATE_SPEC,
   PLAYER_RIG_SPEC,
+  TRAINING_PILLAR_RIG_SPEC,
   type CharacterRigSpec,
 } from '../game/rigConfig';
 import { ActRunner, type RigPose } from '../vfx/actRunner';
@@ -57,6 +58,7 @@ interface ArenaCanvasProps {
   telegraphActive: boolean;
   gateHighlight: 'neutral' | 'player' | 'bot' | 'slow';
   bgAssetKey?: AssetKey;
+  opponentKind?: 'bot' | 'training_pillar';
 }
 
 interface ActiveRace {
@@ -79,6 +81,7 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(funct
     telegraphActive,
     gateHighlight,
     bgAssetKey = 'arenaStripBg',
+    opponentKind = 'bot',
   },
   ref
 ) {
@@ -96,6 +99,7 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(funct
     telegraphActive,
     gateHighlight,
     bgAssetKey,
+    opponentKind,
   });
   propsRef.current = {
     assets,
@@ -106,6 +110,7 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(funct
     telegraphActive,
     gateHighlight,
     bgAssetKey,
+    opponentKind,
   };
 
   // Blink scheduler state (2.5-6.0s random, 15% double blink 250ms apart, 140ms duration)
@@ -134,10 +139,12 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(funct
     const bOy = (H - rigSize) * 0.52;
     const gateX = W * (OUTPUT_GATE_SPEC.centerX / 100);
     const gateY = H * (OUTPUT_GATE_SPEC.centerY / 100);
+    const oppSpec =
+      propsRef.current.opponentKind === 'training_pillar' ? TRAINING_PILLAR_RIG_SPEC : BOT_RIG_SPEC;
     const pMuzzleX = pOx + (PLAYER_RIG_SPEC.sockets.muzzle.x / 100) * rigSize;
     const pMuzzleY = pOy + (PLAYER_RIG_SPEC.sockets.muzzle.y / 100) * rigSize;
-    const bMuzzleX = bOx + (BOT_RIG_SPEC.sockets.muzzle.x / 100) * rigSize;
-    const bMuzzleY = bOy + (BOT_RIG_SPEC.sockets.muzzle.y / 100) * rigSize;
+    const bMuzzleX = bOx + (oppSpec.sockets.muzzle.x / 100) * rigSize;
+    const bMuzzleY = bOy + (oppSpec.sockets.muzzle.y / 100) * rigSize;
     return { W, H, rigSize, pOx, pOy, bOx, bOy, gateX, gateY, pMuzzleX, pMuzzleY, bMuzzleX, bMuzzleY };
   };
 
@@ -498,7 +505,11 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(funct
           ctx.filter = 'brightness(2.2)';
         } else if (spec.id === 'player' && act.playerPose === 'crash') {
           ctx.filter = 'brightness(0.68) saturate(0.45)';
-        } else if (isTelegraph && part.id === 'optic_head' && !rm) {
+        } else if (
+          isTelegraph &&
+          (part.id === 'optic_head' || part.id === 'pillar_trunk_core') &&
+          !rm
+        ) {
           ctx.filter = `brightness(${(1.15 + 0.35 * Math.sin(nowSec * 18)).toFixed(2)})`;
         }
 
@@ -736,9 +747,23 @@ export const ArenaCanvas = forwardRef<ArenaCanvasHandle, ArenaCanvasProps>(funct
         ctx.restore();
       }
 
-      // 5. Modular 2D PNG Rigs (Player Left + Bot Right)
+      // 5. Modular 2D PNG Rigs (Player Left + Training Pillar / Bot Right)
+      const oppSpec =
+        propsRef.current.opponentKind === 'training_pillar' ? TRAINING_PILLAR_RIG_SPEC : BOT_RIG_SPEC;
       drawCharacterRig(ctx, PLAYER_RIG_SPEC, g.pOx, g.pOy, g.rigSize, nowSec, nowMs, pAura, false, shieldOn, false);
-      drawCharacterRig(ctx, BOT_RIG_SPEC, g.bOx, g.bOy, g.rigSize, nowSec, nowMs, bBoss, bBoss, false, teleOn);
+      drawCharacterRig(
+        ctx,
+        oppSpec,
+        g.bOx,
+        g.bOy,
+        g.rigSize,
+        nowSec,
+        nowMs,
+        propsRef.current.opponentKind === 'training_pillar' ? false : bBoss,
+        bBoss,
+        false,
+        teleOn
+      );
 
       // 6. VFX Front Layer
       for (const inst of vfxListRef.current) {

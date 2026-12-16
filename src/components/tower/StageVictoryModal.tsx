@@ -76,7 +76,7 @@ export function StageVictoryModal({
       initial={reducedMotion ? false : { opacity: 0, scale: 0.92, y: 12 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={reducedMotion ? { duration: 0.01 } : { type: 'spring', stiffness: 240, damping: 22 }}
-      className="relative mx-auto w-full max-w-[500px] px-6 pt-12 pb-6 text-center text-[#FFF8E7] sm:px-8 sm:pt-14 sm:pb-7"
+      className="relative mx-auto w-full max-w-[500px] px-8 pt-13 pb-7 text-center text-[#FFF8E7] sm:px-10 sm:pt-14 sm:pb-8"
     >
       {/* Hand-Painted Ornate Modal Frame */}
       <img
@@ -137,7 +137,7 @@ export function StageVictoryModal({
         </div>
 
         {/* Item Statistics Box (ui_box_wide_bar) */}
-        <div className="relative w-full px-4 py-3 text-left">
+        <div className="relative w-full px-5 py-3.5 text-left">
           <img
             src={assetUrl('uiBoxWideBar')}
             alt=""
