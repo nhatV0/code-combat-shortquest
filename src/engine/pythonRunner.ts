@@ -2255,8 +2255,19 @@ export function executePythonScript(code: string, options: PyScriptOptions = {})
   }
 }
 
-export function executePythonFunction(code: string, fnName: string, rawArgs: unknown[]): PyExecResult {
+export interface PyFunctionOptions {
+  /** Step budget for the call (default MAX_OPERATION_STEPS). Arena v8 scales it with N. */
+  maxSteps?: number;
+}
+
+export function executePythonFunction(
+  code: string,
+  fnName: string,
+  rawArgs: unknown[],
+  options: PyFunctionOptions = {}
+): PyExecResult {
   const rt = new Runtime();
+  rt.maxSteps = options.maxSteps ?? MAX_OPERATION_STEPS;
   try {
     const tokens = tokenize(code);
     const parser = new Parser(tokens);
@@ -2296,7 +2307,7 @@ export function executePythonFunction(code: string, fnName: string, rawArgs: unk
     if (err instanceof StepLimitError) {
       return {
         status: 'STEP_LIMIT',
-        steps: MAX_OPERATION_STEPS,
+        steps: rt.maxSteps,
         tracePoints: rt.tracePoints,
         errorMessage: err.message,
       };

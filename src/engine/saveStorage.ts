@@ -26,6 +26,29 @@ export interface ActiveMatchSave {
   usedQuestIds: string[];
   roundHistory: RoundHistoryEntry[];
   bonusHintUnlocked: boolean;
+  /** v8 Đấu trường: cấp độ của trận. Trận v7 (5 ải cố định) không có trường này. */
+  level?: 1 | 2 | 3;
+  /** v8: các đề đã bốc cho trận (theo thứ tự hiệp). */
+  problemIds?: string[];
+  /** v8: máu tối đa của Robot ở cấp này. */
+  botMaxHp?: number;
+  /** v8: mã trận để gom log. */
+  matchId?: string;
+}
+
+/** Trận đang dở có thuộc Đấu trường v8 không (trận v7 cũ thì bỏ qua, thành tích vẫn giữ). */
+export function isArenaActiveMatch(m: ActiveMatchSave | null | undefined): m is ActiveMatchSave & {
+  level: 1 | 2 | 3;
+  problemIds: string[];
+  botMaxHp: number;
+} {
+  return Boolean(
+    m &&
+      (m.level === 1 || m.level === 2 || m.level === 3) &&
+      Array.isArray(m.problemIds) &&
+      m.problemIds.length > 0 &&
+      typeof m.botMaxHp === 'number'
+  );
 }
 
 export interface SaveRecords {

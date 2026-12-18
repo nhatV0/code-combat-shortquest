@@ -1,18 +1,28 @@
-import type { GeneratorKind } from '../data/shortquests';
+/**
+ * v8.0 — Bộ sinh đề ngẫu nhiên cho Đấu trường (thuần hàm, có seed).
+ *
+ * Nguyên tắc (sửa B4): dữ liệu sinh đều, không dồn đáp án về đầu/cuối mảng để
+ * ưu ái một cách làm. Đáp án (`expected`) được tính bằng JS độc lập với code Robot.
+ */
+import { ARENA_LEVELS, type ArenaProblem } from '../data/shortquests';
 
+/** Giữ lại cho Tháp Tân Thủ (towerTestGenerator import kiểu này). */
 export type TestProfile = 'BEST' | 'AVG' | 'WORST' | 'SKEWED';
 
-export interface RandomTestPacket {
+export interface ArenaTestPacket {
   seed: number;
+  /** Kích thước dữ liệu N (độ dài list/xâu, hoặc giá trị n với đề số). */
   sizeN: number;
-  profile: TestProfile;
   badgeLabel: string;
   args: unknown[];
   expected: unknown;
 }
 
-function makeRng(seed: number): () => number {
-  let s = (seed >>> 0) || 1;
+/** @deprecated v7 name, kept so older imports still type-check. */
+export type RandomTestPacket = ArenaTestPacket;
+
+export function makeRng(seed: number): () => number {
+  let s = seed >>> 0 || 1;
   return () => {
     s = (s + 0x6d2b79f5) | 0;
     let t = Math.imul(s ^ (s >>> 15), 1 | s);
@@ -25,202 +35,213 @@ function randInt(rng: () => number, min: number, max: number): number {
   return min + Math.floor(rng() * (max - min + 1));
 }
 
-function pickProfile(rng: () => number, stage: number): TestProfile {
-  const r = rng();
-  if (stage <= 2) {
-    if (r < 0.42) return 'BEST';
-    if (r < 0.78) return 'AVG';
-    return 'WORST';
+function shuffle<T>(rng: () => number, arr: T[]): T[] {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = randInt(rng, 0, i);
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
   }
-  if (r < 0.30) return 'BEST';
-  if (r < 0.58) return 'AVG';
-  if (r < 0.80) return 'SKEWED';
-  return 'WORST';
+  return arr;
 }
 
-export function generateRandomTest(kind: GeneratorKind, stage: number, seed = Date.now()): RandomTestPacket {
-  const rng = makeRng(seed);
-  const profile = pickProfile(rng, stage);
+function randList(rng: () => number, n: number, lo: number, hi: number): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) out.push(randInt(rng, lo, hi));
+  return out;
+}
 
-  if (kind === 'find_index') {
-    const n = profile === 'BEST' ? randInt(rng, 22, 34) : profile === 'AVG' ? randInt(rng, 26, 38) : randInt(rng, 32, 44);
-    const nums: number[] = [];
-    const used = new Set<number>();
-    while (nums.length < n) {
-      const v = randInt(rng, 1, 180);
-      if (!used.has(v)) {
-        used.add(v);
-        nums.push(v);
-      }
-    }
-    if (profile === 'BEST') {
-      const idx = randInt(rng, 1, 4);
-      return {
-        seed,
-        sizeN: n,
-        profile,
-        badgeLabel: `N=${n} · Đích đầu`,
-        args: [nums, nums[idx]],
-        expected: idx,
-      };
-    }
-    if (profile === 'AVG') {
-      const idx = randInt(rng, Math.floor(n * 0.35), Math.floor(n * 0.65));
-      return {
-        seed,
-        sizeN: n,
-        profile,
-        badgeLabel: `N=${n} · Ngẫu nhiên`,
-        args: [nums, nums[idx]],
-        expected: idx,
-      };
-    }
-    const missing = rng() < 0.5;
-    const target = missing ? 999 : nums[n - 1];
-    return {
-      seed,
-      sizeN: n,
-      profile,
-      badgeLabel: missing ? `N=${n} · Không đích` : `N=${n} · Đích cuối`,
-      args: [nums, target],
-      expected: missing ? -1 : n - 1,
-    };
-  }
+function distinctList(rng: () => number, n: number, lo: number, hi: number): number[] {
+  const pool: number[] = [];
+  for (let v = lo; v <= hi; v++) pool.push(v);
+  return shuffle(rng, pool).slice(0, n);
+}
 
-  if (kind === 'first_duplicate') {
-    const n = profile === 'BEST' ? randInt(rng, 20, 30) : profile === 'AVG' ? randInt(rng, 26, 36) : randInt(rng, 32, 42);
-    const base: number[] = [];
-    const used = new Set<number>();
-    while (base.length < n) {
-      const v = randInt(rng, 1, 250);
-      if (!used.has(v)) {
-        used.add(v);
-        base.push(v);
-      }
-    }
-    if (profile === 'BEST') {
-      const dupPos = randInt(rng, 3, 6);
-      const val = base[randInt(rng, 0, dupPos - 1)];
-      base[dupPos] = val;
-      return { seed, sizeN: n, profile, badgeLabel: `N=${n} · Trùng sớm`, args: [base], expected: val };
-    }
-    if (profile === 'AVG' || profile === 'SKEWED') {
-      const dupPos = randInt(rng, Math.floor(n * 0.45), Math.floor(n * 0.72));
-      const val = base[randInt(rng, 0, Math.floor(dupPos * 0.5))];
-      base[dupPos] = val;
-      return { seed, sizeN: n, profile, badgeLabel: `N=${n} · Giữa mảng`, args: [base], expected: val };
-    }
-    const dupPos = n - 2;
-    const val = base[randInt(rng, 0, 5)];
-    base[dupPos] = val;
-    return { seed, sizeN: n, profile, badgeLabel: `N=${n} · Cuối mảng`, args: [base], expected: val };
-  }
+/**
+ * Giới hạn bước theo N (sửa B1): code đúng O(n²) với N nhỏ không bao giờ "Quá tải",
+ * kể cả cách viết lồng đủ n × n không dừng sớm (~7 bước mỗi lượt lặp trong).
+ * Vòng lặp vô hạn hay O(n³) vẫn bị chặn.
+ */
+export function arenaStepLimit(sizeN: number): number {
+  return Math.max(2000, 10 * sizeN * sizeN);
+}
 
-  if (kind === 'max_profit') {
-    const n = profile === 'BEST' ? randInt(rng, 12, 15) : profile === 'AVG' ? randInt(rng, 15, 19) : randInt(rng, 18, 22);
-    const prices: number[] = [];
-    if (profile === 'SKEWED') {
-      let cur = randInt(rng, 70, 95);
-      for (let i = 0; i < n; i++) {
-        cur = Math.max(1, cur - randInt(rng, 1, 4));
-        prices.push(cur);
-      }
-      if (rng() < 0.65) {
-        prices[n - 1] = prices[n - 2] + randInt(rng, 12, 35);
-      }
-    } else {
-      for (let i = 0; i < n; i++) {
-        prices.push(randInt(rng, 5, 120));
-      }
-    }
-    let low = prices[0];
+type Gen = (rng: () => number, maxN: number) => { sizeN: number; args: unknown[]; expected: unknown };
+
+const GENERATORS: Record<string, Gen> = {
+  // ---------------- Cấp 1 ----------------
+  'l1-sum-even': (rng, maxN) => {
+    const n = randInt(rng, 1, maxN);
+    let s = 0;
+    for (let i = 2; i <= n; i += 2) s += i;
+    return { sizeN: n, args: [n], expected: s };
+  },
+  'l1-count-div3': (rng, maxN) => {
+    const n = randInt(rng, 1, maxN);
+    return { sizeN: n, args: [n], expected: Math.floor(n / 3) };
+  },
+  'l1-max3': (rng, maxN) => {
+    const v = randList(rng, 3, 1, maxN);
+    return { sizeN: 3, args: v, expected: Math.max(...v) };
+  },
+  'l1-factorial': (rng, maxN) => {
+    const n = randInt(rng, 1, maxN);
+    let p = 1;
+    for (let i = 2; i <= n; i++) p *= i;
+    return { sizeN: n, args: [n], expected: p };
+  },
+  'l1-abs-diff': (rng, maxN) => {
+    const a = randInt(rng, 0, maxN);
+    const b = randInt(rng, 0, maxN);
+    return { sizeN: 2, args: [a, b], expected: Math.abs(a - b) };
+  },
+  'l1-sum-range': (rng, maxN) => {
+    const a = randInt(rng, 1, maxN);
+    const b = randInt(rng, a, maxN);
+    let s = 0;
+    for (let i = a; i <= b; i++) s += i;
+    return { sizeN: b - a + 1, args: [a, b], expected: s };
+  },
+
+  // ---------------- Cấp 2 ----------------
+  'l2-find-index': (rng, maxN) => {
+    const n = randInt(rng, 3, maxN);
+    const nums = distinctList(rng, n, 1, 60);
+    const present = rng() < 0.75;
+    const x = present ? nums[randInt(rng, 0, n - 1)] : 61 + randInt(rng, 0, 30);
+    return { sizeN: n, args: [nums, x], expected: nums.indexOf(x) };
+  },
+  'l2-count-greater': (rng, maxN) => {
+    const n = randInt(rng, 3, maxN);
+    const nums = randList(rng, n, 0, 30);
+    const x = randInt(rng, 0, 30);
+    return { sizeN: n, args: [nums, x], expected: nums.filter((v) => v > x).length };
+  },
+  'l2-reverse': (rng, maxN) => {
+    const n = randInt(rng, 1, maxN);
+    const nums = randList(rng, n, 0, 50);
+    return { sizeN: n, args: [nums], expected: [...nums].reverse() };
+  },
+  'l2-my-max': (rng, maxN) => {
+    const n = randInt(rng, 1, maxN);
+    const nums = randList(rng, n, -40, 40);
+    return { sizeN: n, args: [nums], expected: Math.max(...nums) };
+  },
+  'l2-count-char': (rng, maxN) => {
+    const n = randInt(rng, 3, maxN);
+    const alphabet = 'abcdeno';
+    let s = '';
+    for (let i = 0; i < n; i++) s += alphabet[randInt(rng, 0, alphabet.length - 1)];
+    const c = rng() < 0.85 ? alphabet[randInt(rng, 0, alphabet.length - 1)] : 'z';
+    return { sizeN: n, args: [s, c], expected: s.split('').filter((ch) => ch === c).length };
+  },
+  'l2-evens': (rng, maxN) => {
+    const n = randInt(rng, 1, maxN);
+    const nums = randList(rng, n, 0, 50);
+    return { sizeN: n, args: [nums], expected: nums.filter((v) => v % 2 === 0) };
+  },
+
+  // ---------------- Cấp 3 ----------------
+  'l3-max-profit': (rng, maxN) => {
+    const n = randInt(rng, 8, maxN);
+    const prices = randList(rng, n, 1, 99);
     let best = 0;
-    for (let i = 1; i < prices.length; i++) {
-      if (prices[i] < low) low = prices[i];
-      else if (prices[i] - low > best) best = prices[i] - low;
+    let low = prices[0];
+    for (const p of prices) {
+      if (p < low) low = p;
+      if (p - low > best) best = p - low;
     }
-    const tag = profile === 'BEST' ? `N=${n} · Gọn nhẹ` : profile === 'SKEWED' ? `N=${n} · Đáy cuối` : `N=${n} · Biến động`;
-    return { seed, sizeN: n, profile, badgeLabel: tag, args: [prices], expected: best };
-  }
-
-  if (kind === 'two_sum') {
-    const n = profile === 'BEST' ? randInt(rng, 24, 34) : profile === 'AVG' ? randInt(rng, 28, 38) : randInt(rng, 34, 46);
-    // Construct strictly distinct values with unique target sum so answer index pair is unambiguous
+    return { sizeN: n, args: [prices], expected: best };
+  },
+  'l3-first-dup': (rng, maxN) => {
+    const n = randInt(rng, 8, maxN);
+    // Giá trị trong khoảng rộng vừa phải: có lúc trùng sớm, có lúc muộn, có lúc không trùng.
+    const nums = randList(rng, n, 1, n * 3);
+    const seen: number[] = [];
+    let expected = -1;
+    for (const v of nums) {
+      if (seen.includes(v)) {
+        expected = v;
+        break;
+      }
+      seen.push(v);
+    }
+    return { sizeN: n, args: [nums], expected };
+  },
+  'l3-pair-sum': (rng, maxN) => {
+    const n = randInt(rng, 8, maxN);
+    const nums = randList(rng, n, 1, 60);
+    const hasPair = rng() < 0.85;
+    let k: number;
+    if (hasPair) {
+      const i = randInt(rng, 0, n - 2);
+      const j = randInt(rng, i + 1, n - 1);
+      k = nums[i] + nums[j];
+    } else {
+      k = 200 + randInt(rng, 0, 50);
+    }
+    let expected: number[] = [-1, -1];
+    outer: for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        if (nums[i] + nums[j] === k) {
+          expected = [i, j];
+          break outer;
+        }
+      }
+    }
+    return { sizeN: n, args: [nums, k], expected };
+  },
+  'l3-majority': (rng, maxN) => {
+    const n = randInt(rng, 7, maxN);
+    const maj = randInt(rng, 1, 30);
+    const majCount = Math.floor(n / 2) + randInt(rng, 1, Math.max(1, Math.floor(n / 4)));
     const nums: number[] = [];
-    for (let i = 0; i < n; i++) {
-      nums.push(10 + i * 7 + randInt(rng, 0, 2));
+    for (let i = 0; i < majCount; i++) nums.push(maj);
+    while (nums.length < n) {
+      const v = randInt(rng, 1, 30);
+      if (v !== maj) nums.push(v);
     }
-    // Fisher-Yates shuffle
-    for (let i = n - 1; i > 0; i--) {
-      const j = randInt(rng, 0, i);
-      const tmp = nums[i];
-      nums[i] = nums[j];
-      nums[j] = tmp;
+    // Trộn đều toàn bộ (Fisher-Yates) — không dồn phần tử đa số lên đầu (sửa B4).
+    shuffle(rng, nums);
+    return { sizeN: n, args: [nums], expected: maj };
+  },
+  'l3-count-primes': (rng, maxN) => {
+    const n = randInt(rng, 2, maxN);
+    let dem = 0;
+    for (let x = 2; x <= n; x++) {
+      let ok = true;
+      for (let d = 2; d * d <= x; d++) if (x % d === 0) ok = false;
+      if (ok) dem++;
     }
-    let idxA = 1;
-    let idxB = 4;
-    if (profile === 'AVG') {
-      idxA = randInt(rng, 2, Math.floor(n * 0.4));
-      idxB = randInt(rng, Math.floor(n * 0.45), Math.floor(n * 0.7));
-    } else if (profile === 'WORST' || profile === 'SKEWED') {
-      idxA = randInt(rng, Math.floor(n * 0.55), n - 5);
-      idxB = randInt(rng, idxA + 1, n - 1);
+    return { sizeN: n, args: [n], expected: dem };
+  },
+  'l3-longest-run': (rng, maxN) => {
+    const n = randInt(rng, 6, maxN);
+    const nums = randList(rng, n, 0, 30);
+    let best = 1;
+    let cur = 1;
+    for (let i = 1; i < n; i++) {
+      cur = nums[i] > nums[i - 1] ? cur + 1 : 1;
+      if (cur > best) best = cur;
     }
-    // Guarantee unique pair matching k by boosting pair cleanly into high range
-    const baseBoost = 2000;
-    nums[idxA] = baseBoost + 13;
-    nums[idxB] = baseBoost + 47;
-    const k = nums[idxA] + nums[idxB];
-    const expected = idxA < idxB ? [idxA, idxB] : [idxB, idxA];
-    const tag = profile === 'BEST' ? `N=${n} · Cặp đầu` : profile === 'SKEWED' ? `N=${n} · Lệch cuối` : `N=${n} · Dữ liệu lớn`;
-    return { seed, sizeN: n, profile, badgeLabel: tag, args: [nums, k], expected };
-  }
+    return { sizeN: n, args: [nums], expected: best };
+  },
+};
 
-  // Stage 5: majority_element (> N/2)
-  const n = profile === 'BEST' ? randInt(rng, 33, 45) : profile === 'SKEWED' ? randInt(rng, 45, 57) : randInt(rng, 41, 53);
-  const oddN = n % 2 === 0 ? n + 1 : n;
-  const majVal = randInt(rng, 10, 99);
-  const majCount = Math.floor(oddN / 2) + randInt(rng, 1, 5);
-  const nums: number[] = [];
+export function hasArenaGenerator(problemId: string): boolean {
+  return problemId in GENERATORS;
+}
 
-  if (profile === 'BEST' || profile === 'SKEWED') {
-    // Cluster majority values early so early-exit counter beats full-array Boss scan!
-    for (let i = 0; i < majCount; i++) nums.push(majVal);
-    while (nums.length < oddN) {
-      let v = randInt(rng, 1, 99);
-      if (v === majVal) v += 1;
-      nums.push(v);
-    }
-    // Light partial swap so it's natural yet front-loaded
-    for (let i = 0; i < Math.floor(oddN * 0.25); i++) {
-      const a = randInt(rng, 0, Math.floor(oddN * 0.65));
-      const b = randInt(rng, 0, Math.floor(oddN * 0.65));
-      const tmp = nums[a];
-      nums[a] = nums[b];
-      nums[b] = tmp;
-    }
-  } else {
-    for (let i = 0; i < majCount; i++) nums.push(majVal);
-    while (nums.length < oddN) {
-      let v = randInt(rng, 1, 99);
-      if (v === majVal) v += 1;
-      nums.push(v);
-    }
-    for (let i = oddN - 1; i > 0; i--) {
-      const j = randInt(rng, 0, i);
-      const tmp = nums[i];
-      nums[i] = nums[j];
-      nums[j] = tmp;
-    }
-  }
+export function generateArenaTest(problem: ArenaProblem, seed: number): ArenaTestPacket {
+  const gen = GENERATORS[problem.id];
+  if (!gen) throw new Error(`Thiếu bộ sinh đề cho ${problem.id}`);
+  const rng = makeRng(seed);
+  const { sizeN, args, expected } = gen(rng, ARENA_LEVELS[problem.level].maxN);
+  return { seed, sizeN, badgeLabel: `N=${sizeN}`, args, expected };
+}
 
-  const tag = profile === 'BEST' || profile === 'SKEWED' ? `N=${oddN} · Cụm đầu` : `N=${oddN} · Trộn đều`;
-  return {
-    seed,
-    sizeN: oddN,
-    profile,
-    badgeLabel: tag,
-    args: [nums],
-    expected: majVal,
-  };
+/** Bốc ngẫu nhiên `count` đề trong cấp, không lặp trong cùng trận. */
+export function pickMatchProblems(pool: ArenaProblem[], count: number, seed: number): ArenaProblem[] {
+  const rng = makeRng(seed);
+  return shuffle(rng, [...pool]).slice(0, Math.min(count, pool.length));
 }

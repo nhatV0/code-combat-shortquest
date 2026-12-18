@@ -11,6 +11,14 @@ Web Game EdTech luyện lập trình Python 3 cho học sinh lớp 10 (Tin học
 - `17` ảnh runtime mới trong `public/assets/robot/` tạo bằng Gemini Nano Banana 3, tách nền/cắt bằng `scripts/process-robot-assets.py` từ ảnh gốc `design/source/robot/`.
 - Kế hoạch chi tiết: [`docs/ROBOT_SPEC.md`](docs/ROBOT_SPEC.md).
 
+## Cũng trong `v8.0.0` — Đấu trường Code theo cấp độ
+- **1 Robot + ngân hàng 18 đề** (`src/data/shortquests.ts`, 6 đề × 3 cấp Tân thủ / Trung cấp / Thử thách), mỗi đề có lời giải chuẩn lớp 10 (không cần `set`/`dict`), code Robot và gợi ý 3 tầng. Trận 3–5 hiệp, bốc đề ngẫu nhiên không lặp.
+- **Đoán thuật toán từ ví dụ:** 3 thẻ `input → output`; cấp 2–3 ẩn mô tả (mở sau 2 lần sai, đổi lại mất thưởng).
+- **Luật chấm mới "đúng trước, nhanh sau"** (`src/engine/validator.ts`): sửa lỗi code O(n²) đúng bị "Quá tải", tie-break ưu tiên người chơi, Khiên không còn đỡ code mẫu/lỗi cú pháp, gần đúng ±1 chỉ cho đề chỉ số/số đếm, bộ sinh đề trộn đều.
+- **Gợi ý theo lỗi** (tô đỏ dòng lỗi + 1 câu ngắn) và chỗ cắm AI dẫn đường (chưa gọi API).
+- **Số liệu cho giáo viên:** log mỗi lượt nộp, nút ⬇ **Xuất CSV** (UTF-8 BOM, mở thẳng bằng Excel), ô nhập mã học sinh. Bảng vàng tách theo cấp, gợi ý lên/xuống cấp sau 3 trận liền.
+- Chi tiết luật và kế hoạch PvP v9: xem `GAME_SPEC.md` mục 5b.
+
 ## Phiên bản `v7.0.0` (Tái cấu trúc Thuần Fantasy & Chặng 3 1-Shot)
 - **Chặng 3 Tháp Tân Thủ — Luật 1-Shot Dứt Điểm (`src/engine/combatRules.ts`):**
   - Đạt `TIER1_WIN` (đúng Output + đủ Sanity + số bước `<=` mục tiêu) **kết liễu 100% HP ngay trong 1 hiệp**, loại bỏ hoàn toàn việc phải bấm lặp lại cùng 1 đoạn code 2–3 hiệp.
@@ -62,7 +70,7 @@ npm.cmd run build
 1. Mở link GitHub Pages bằng cửa sổ ẩn danh, kiểm tra Console `0` lỗi đỏ và Network `200` cho toàn bộ ảnh.
 2. Đăng nhập vào Thành phố: xác nhận avatar **Pháp Sư Cổ Ngữ**, 2 thành trì mở + 5 cổng Dungeon xoay.
 3. Chơi 1 tầng Tháp Tân Thủ (Chặng 1 ghép khối → Chặng 2 xoay la bàn → Chặng 3 code đúng thắng dứt điểm **1 hiệp** rơi Bảo Thạch) và kiểm tra Tầng 13 đấu **Boss Hoàng Gia**.
-4. Mở **Đấu trường ShortQuest**: xác nhận nền Colosseum Fantasy, Hero Pháp Sư đấu Pháp Sư Đối Thủ, nút `ĐUA` vàng và bảng tổng kết thuần Fantasy.
+4. Mở **Đấu trường**: chọn 1 trong 3 thẻ cấp, giải 1 hiệp (nút `▶ Chạy`), thử 1 lỗi cú pháp để thấy dòng tô đỏ, rồi bấm `⬇ Xuất CSV` ở màn chọn cấp và mở file bằng Excel.
 5. Kiểm tra nút `SFX/OFF` (tắt/bật âm thanh), chuyển tab không kẹt âm thanh, và tải lại trang xác nhận `localStorage` (`codecombat_save_v4`) giữ nguyên tiến trình.
 
 ## Hoàn tác nhanh (Rollback)

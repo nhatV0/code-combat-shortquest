@@ -198,3 +198,124 @@ export function resolveShortQuestRound(
     matchStatus,
   };
 }
+
+// =========================================================================
+// v8.0 — ĐẤU TRƯỜNG: 1 Robot, 3 cấp độ, "đúng trước, nhanh sau"
+// =========================================================================
+
+export type ArenaLevelNum = 1 | 2 | 3;
+
+export interface ArenaRuleConfig {
+  roundsPerMatch: number;
+  botMaxHp: number;
+  wrongDamage: number;
+  timeoutDamage: number;
+}
+
+export const ARENA_BASE_DAMAGE = 35;
+export const ARENA_SPEED_BONUS = 10;
+export const ARENA_FAST_BONUS = 5;
+export const ARENA_COMBO_BONUS = 5;
+
+export interface ArenaMatchState {
+  roundIndex: number; // 1-based
+  totalRounds: number;
+  playerHp: number;
+  botHp: number;
+  botMaxHp: number;
+  combo: number;
+  maxCombo: number;
+}
+
+export type ArenaMatchStatus = 'CONTINUE' | 'MATCH_VICTORY' | 'MATCH_DEFEAT';
+
+export interface ArenaRoundInput {
+  /** WIN = đúng (TIER1), VALID_SLOW = đúng nhưng nhiều bước hơn Robot (chỉ cấp 3), TIMEOUT = hết giờ. */
+  outcome: 'WIN' | 'VALID_SLOW' | 'TIMEOUT';
+  speedBonus?: boolean;
+  fastBonus?: boolean;
+  /** Đã mở "Xem mô tả" ⇒ không được thưởng thêm sát thương. */
+  descriptionViewed?: boolean;
+}
+
+export interface ArenaRoundResult {
+  nextState: ArenaMatchState;
+  bossDamage: number;
+  bonusDamage: number;
+  playerDamage: number;
+  matchStatus: ArenaMatchStatus;
+}
+
+function finalStatus(state: ArenaMatchState, isLastRound: boolean): ArenaMatchStatus {
+  if (state.botHp <= 0) return 'MATCH_VICTORY';
+  if (state.playerHp <= 0) return 'MATCH_DEFEAT';
+  if (isLastRound) {
+    // So tỉ lệ máu còn lại; hoà thì người chơi thắng.
+    return state.playerHp / MAX_PLAYER_HP >= state.botHp / state.botMaxHp ? 'MATCH_VICTORY' : 'MATCH_DEFEAT';
+  }
+  return 'CONTINUE';
+}
+
+/** Kết thúc 1 hiệp (đúng hoặc hết giờ). */
+export function resolveArenaRound(
+  state: ArenaMatchState,
+  cfg: ArenaRuleConfig,
+  input: ArenaRoundInput
+): ArenaRoundResult {
+  let { playerHp, botHp, combo, maxCombo } = state;
+  let bossDamage = 0;
+  let bonusDamage = 0;
+  let playerDamage = 0;
+
+  if (input.outcome === 'TIMEOUT') {
+    playerDamage = cfg.timeoutDamage;
+    playerHp = Math.max(0, playerHp - playerDamage);
+    combo = 0;
+  } else {
+    combo += 1;
+    maxCombo = Math.max(maxCombo, combo);
+    if (!input.descriptionViewed) {
+      if (input.outcome === 'WIN' && input.speedBonus) bonusDamage += ARENA_SPEED_BONUS;
+      if (input.fastBonus) bonusDamage += ARENA_FAST_BONUS;
+      if (combo >= 2) bonusDamage += ARENA_COMBO_BONUS;
+    }
+    bossDamage = ARENA_BASE_DAMAGE + bonusDamage;
+    botHp = Math.max(0, botHp - bossDamage);
+  }
+
+  const nextState: ArenaMatchState = { ...state, playerHp, botHp, combo, maxCombo };
+  return {
+    nextState,
+    bossDamage,
+    bonusDamage,
+    playerDamage,
+    matchStatus: finalStatus(nextState, state.roundIndex >= state.totalRounds),
+  };
+}
+
+/** Nộp sai trong hiệp (hiệp vẫn tiếp tục). Khiên đỡ thì không gọi hàm này. */
+export function applyArenaWrongAttempt(
+  state: ArenaMatchState,
+  cfg: ArenaRuleConfig
+): { nextState: ArenaMatchState; playerDamage: number; matchStatus: ArenaMatchStatus } {
+  const playerHp = Math.max(0, state.playerHp - cfg.wrongDamage);
+  const nextState = { ...state, playerHp, combo: 0 };
+  return {
+    nextState,
+    playerDamage: cfg.wrongDamage,
+    matchStatus: playerHp <= 0 ? 'MATCH_DEFEAT' : 'CONTINUE',
+  };
+}
+
+export function arenaVictoryStars(playerHp: number): 1 | 2 | 3 {
+  return playerHp >= 85 ? 3 : playerHp >= 50 ? 2 : 1;
+}
+
+/** 3 trận thắng liền ⇒ gợi ý lên cấp; 3 trận thua liền ⇒ gợi ý xuống cấp. Chỉ gợi ý. */
+export function suggestLevelChange(recentResults: boolean[], level: ArenaLevelNum): 'up' | 'down' | null {
+  if (recentResults.length < 3) return null;
+  const last3 = recentResults.slice(-3);
+  if (level < 3 && last3.every(Boolean)) return 'up';
+  if (level > 1 && last3.every((r) => !r)) return 'down';
+  return null;
+}

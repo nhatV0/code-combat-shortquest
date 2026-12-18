@@ -134,7 +134,7 @@ export function CityLandingScreen({
         : `Đã chốt ${clearedFloors}/13 · Tầng ${unlockedFloor}`;
     }
     if (hasActiveShortQuest && activeShortQuestStage !== null) {
-      return `Đang đấu Ải ${activeShortQuestStage} · Thắng ${shortQuestRecords.wins}`;
+      return `Đang đấu · Hiệp ${activeShortQuestStage} · Thắng ${shortQuestRecords.wins}`;
     }
     return `Thắng ${shortQuestRecords.wins} · Combo x${shortQuestRecords.bestCombo}`;
   };
