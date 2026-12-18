@@ -1,6 +1,14 @@
 import { useEffect, useRef } from 'react';
-import { EditorState } from '@codemirror/state';
-import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter } from '@codemirror/view';
+import { EditorState, StateEffect, StateField } from '@codemirror/state';
+import {
+  Decoration,
+  EditorView,
+  keymap,
+  lineNumbers,
+  highlightActiveLine,
+  highlightActiveLineGutter,
+  type DecorationSet,
+} from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { python } from '@codemirror/lang-python';
 import { HighlightStyle, syntaxHighlighting, indentUnit } from '@codemirror/language';
@@ -17,6 +25,27 @@ const cyberHighlight = HighlightStyle.define([
   { tag: tags.self, color: '#FB7185' },
 ]);
 
+/** v8: tô sáng dòng lỗi (gợi ý theo lỗi chỉ thẳng vào dòng code). Tự xoá khi sửa code. */
+const setErrorLine = StateEffect.define<number | null>();
+const errorLineDeco = Decoration.line({ class: 'cm-error-line' });
+const errorLineField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(deco, tr) {
+    let next = tr.docChanged ? Decoration.none : deco.map(tr.changes);
+    for (const e of tr.effects) {
+      if (!e.is(setErrorLine)) continue;
+      const lineNo = e.value;
+      if (lineNo === null || lineNo < 1 || lineNo > tr.state.doc.lines) {
+        next = Decoration.none;
+      } else {
+        next = Decoration.set([errorLineDeco.range(tr.state.doc.line(lineNo).from)]);
+      }
+    }
+    return next;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+
 const cyberTheme = EditorView.theme(
   {
     '&': {
@@ -28,6 +57,10 @@ const cyberTheme = EditorView.theme(
       caretColor: '#22D3EE',
       padding: '14px 12px',
     },
+    '.cm-error-line': {
+      backgroundColor: 'rgba(239, 68, 68, 0.22)',
+      boxShadow: 'inset 3px 0 0 #EF4444',
+    },
   },
   { dark: true }
 );
@@ -38,6 +71,9 @@ interface CodeEditorProps {
   onSubmitShortcut: () => void;
   disabled?: boolean;
   focusTrigger: number;
+  /** v8: dòng lỗi cần tô đỏ (1-based), null để xoá. */
+  errorLine?: number | null;
+  ariaLabel?: string;
 }
 
 export function CodeEditor({
@@ -46,6 +82,8 @@ export function CodeEditor({
   onSubmitShortcut,
   disabled = false,
   focusTrigger,
+  errorLine = null,
+  ariaLabel = 'Khung viết hàm Python',
 }: CodeEditorProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -80,6 +118,7 @@ export function CodeEditor({
         python(),
         syntaxHighlighting(cyberHighlight),
         cyberTheme,
+        errorLineField,
         runShortcut,
         keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
         EditorView.updateListener.of((update) => {
@@ -114,6 +153,15 @@ export function CodeEditor({
     }
   }, [value]);
 
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({ effects: setErrorLine.of(errorLine ?? null) });
+    if (errorLine && errorLine >= 1 && errorLine <= view.state.doc.lines) {
+      view.dispatch({ effects: EditorView.scrollIntoView(view.state.doc.line(errorLine).from, { y: 'center' }) });
+    }
+  }, [errorLine]);
+
   // Auto-focus editor at start of each round (onRoundStart)
   useEffect(() => {
     const view = viewRef.current;
@@ -125,7 +173,7 @@ export function CodeEditor({
     <div
       ref={hostRef}
       className={`h-full w-full overflow-hidden ${disabled ? 'opacity-70 pointer-events-none' : ''}`}
-      aria-label="Khung viết hàm Python"
+      aria-label={ariaLabel}
     />
   );
 }

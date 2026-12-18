@@ -1,10 +1,11 @@
-import type { ShortQuest } from '../data/shortquests';
+import { buildStarterCode, type ArenaLevel, type ArenaProblem, type NearMissKind } from '../data/shortquests';
 import type {
   FloorBossSpec,
   OutputMatchMode,
 } from '../data/tower/types';
-import type { RandomTestPacket } from './testGenerator';
+import { arenaStepLimit, type ArenaTestPacket } from './testGenerator';
 import type { TowerRandomTestPacket } from './towerTestGenerator';
+import { coachTip, type CoachKind } from './errorCoach';
 import {
   executePythonFunction,
   executePythonScript,
@@ -20,9 +21,9 @@ export type ValidationTier =
   | 'HARD_FAIL';
 
 export interface DuelEvaluationRequest {
-  quest: ShortQuest;
+  problem: ArenaProblem;
   playerCode: string;
-  randomTest: RandomTestPacket;
+  randomTest: ArenaTestPacket;
   shieldAvailable: boolean;
   playerElapsedMs: number;
   botSimulatedSubmitMs: number;
@@ -34,6 +35,7 @@ export interface DuelEvaluationResult {
   botSteps: number;
   playerTrace: number[];
   botTrace: number[];
+  /** v7 field name for the canvas "critical" FX. v8: true when the speed bonus fires. */
   isLuckUpset: boolean;
   shouldRacePlayback: boolean;
   playerOutput?: unknown;
@@ -41,6 +43,16 @@ export interface DuelEvaluationResult {
   reasonShort: string;
   errorLine?: number;
   stepLimitHit: boolean;
+  /** v8: step budget used for this test (max(2000, 4·N²)). */
+  stepLimit?: number;
+  /** v8: cấp 3, số bước ≤ Robot (hoà thì người chơi được). */
+  speedBonus?: boolean;
+  /** v8: nộp đúng trước mốc nộp giả lập của Robot. */
+  fastBonus?: boolean;
+  /** v8: loại lỗi, để gợi ý theo lỗi và ghi log. */
+  errorKind?: CoachKind;
+  /** v8: 1 câu gợi ý theo lỗi (≤ 15 từ). */
+  coachTip?: string | null;
 }
 
 function deepEqual(a: unknown, b: unknown): boolean {
@@ -52,188 +64,227 @@ function deepEqual(a: unknown, b: unknown): boolean {
 }
 
 function formatShort(val: unknown): string {
-  if (val === undefined) return 'None';
+  if (val === undefined || val === null) return 'None';
   try {
-    const s = JSON.stringify(val);
+    const s = JSON.stringify(val).replace(/,/g, ', ');
     return s.length > 26 ? `${s.slice(0, 23)}...` : s;
   } catch {
     return String(val);
   }
 }
 
-function isNearMissOutput(got: unknown, expected: unknown): boolean {
+/**
+ * Gần đúng ±1 chỉ cho đề trả về chỉ số hoặc số đếm (sửa B7).
+ * Đề trả về giá trị (`none`) chỉ chấp nhận lỗi "trả về xâu thay vì số".
+ */
+export function isNearMissOutput(got: unknown, expected: unknown, kind: NearMissKind): boolean {
   if (got === null || got === undefined) return false;
 
-  // Off-by-one integer
-  if (typeof got === 'number' && typeof expected === 'number') {
-    if (Math.abs(got - expected) <= 1) return true;
-  }
-
-  // Stringified number vs number
-  if (typeof got === 'string' && typeof expected === 'number' && Number(got.trim()) === expected) {
+  if (typeof got === 'string' && typeof expected === 'number' && got.trim() !== '' && Number(got.trim()) === expected) {
     return true;
   }
+  if (kind === 'none') return false;
 
-  // Reversed 2-element pair or off-by-one index pair (e.g. [1,0] vs [0,1] or [1,2] vs [0,1])
-  if (Array.isArray(got) && Array.isArray(expected) && got.length === expected.length) {
-    if (got.length === 2 && got[0] === expected[1] && got[1] === expected[0]) return true;
-    const allCloseNums = got.every(
-      (v, i) => typeof v === 'number' && typeof expected[i] === 'number' && Math.abs(v - (expected[i] as number)) <= 1
-    );
-    if (allCloseNums) return true;
+  if (typeof got === 'number' && typeof expected === 'number') {
+    return Math.abs(got - expected) <= 1;
   }
 
+  if (kind === 'index' && Array.isArray(got) && Array.isArray(expected) && got.length === expected.length) {
+    if (got.length === 2 && got[0] === expected[1] && got[1] === expected[0]) return true;
+    return got.every(
+      (v, i) => typeof v === 'number' && typeof expected[i] === 'number' && Math.abs(v - (expected[i] as number)) <= 1
+    );
+  }
   return false;
 }
 
-export function evaluateDuel(req: DuelEvaluationRequest): DuelEvaluationResult {
-  const { quest, playerCode, randomTest, shieldAvailable, playerElapsedMs, botSimulatedSubmitMs } = req;
+function normalizeCode(code: string): string {
+  return code
+    .split('\n')
+    .map((l) => l.replace(/#.*$/, '').trim())
+    .filter((l) => l !== '' && l !== 'pass')
+    .join('\n');
+}
 
-  // Run Bot on the exact same Random Test Case first so race comparison is always ready
-  const botRun = executePythonFunction(quest.botCode, quest.fnName, randomTest.args);
+/** Code mẫu chưa sửa (kể cả chỉ thêm comment hoặc `pass`). */
+export function isUntouchedStarter(code: string, problem: ArenaProblem): boolean {
+  return normalizeCode(code) === normalizeCode(buildStarterCode(problem));
+}
+
+/** Tìm dòng `def solve(...)` để kiểm số tham số (lỗi hay gặp: đổi/thêm tham số). */
+function findSignature(code: string, fnName: string): { line: number; params: string[] } | null {
+  const lines = code.split('\n');
+  const re = new RegExp(`^def\\s+${fnName}\\s*\\(([^)]*)\\)`);
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(re);
+    if (m) {
+      const params = m[1]
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean);
+      return { line: i + 1, params };
+    }
+  }
+  return null;
+}
+
+function sameKind(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b);
+  return typeof a === typeof b;
+}
+
+/**
+ * v8 — Luật chấm "đúng trước, nhanh sau" (GAME_SPEC §v8):
+ * - Đúng (test ngẫu nhiên + mọi sanity case) ⇒ thắng hiệp. Cấp 1–2 luôn TIER1_WIN.
+ *   Cấp 3: số bước ≤ Robot ⇒ TIER1_WIN + thưởng tốc độ; nhiều bước hơn ⇒ TIER2_VALID_SLOW
+ *   (vẫn gây sát thương, chỉ không có thưởng). Hoà số bước ⇒ ưu tiên người chơi (sửa B2).
+ * - Giới hạn bước max(2000, 4·N²) (sửa B1).
+ * - Khiên chỉ khi code chạy được và sai một chút; code mẫu / lỗi cú pháp / lỗi chạy
+ *   luôn HARD_FAIL (sửa B5). Gần đúng ±1 theo `nearMissKind` (sửa B7).
+ */
+export function evaluateDuel(req: DuelEvaluationRequest): DuelEvaluationResult {
+  const { problem, playerCode, randomTest, shieldAvailable, playerElapsedMs, botSimulatedSubmitMs } = req;
+  const level: ArenaLevel = problem.level;
+  const stepLimit = arenaStepLimit(randomTest.sizeN);
+  const runOpts = { maxSteps: stepLimit };
+
+  const botRun = executePythonFunction(problem.botCode, problem.fnName, randomTest.args, runOpts);
   const botSteps = Math.max(1, botRun.steps);
 
-  // 1. Run Player on Random Test Case
-  const playerRaceRun = executePythonFunction(playerCode, quest.fnName, randomTest.args);
+  const base = {
+    botSteps,
+    botTrace: botRun.tracePoints,
+    isLuckUpset: false,
+    stepLimit,
+    speedBonus: false,
+    fastBonus: false,
+  };
+
+  const fail = (
+    errorKind: CoachKind,
+    reasonShort: string,
+    extra: Partial<DuelEvaluationResult> = {}
+  ): DuelEvaluationResult => ({
+    ...base,
+    tier: 'HARD_FAIL',
+    playerSteps: 0,
+    playerTrace: [0],
+    shouldRacePlayback: false,
+    reasonShort,
+    stepLimitHit: false,
+    errorKind,
+    ...extra,
+  });
+
+  if (isUntouchedStarter(playerCode, problem)) {
+    return fail('STARTER', 'Chưa viết code', {
+      coachTip: coachTip({ kind: 'STARTER', code: playerCode }),
+    });
+  }
+
+  const sig = findSignature(playerCode, problem.fnName);
+  if (sig && sig.params.length !== problem.params.length) {
+    return fail('SYNTAX', `Lỗi dòng ${sig.line}`, {
+      errorLine: sig.line,
+      coachTip: `Giữ đúng dòng: def ${problem.fnName}(${problem.params.join(', ')}):`,
+    });
+  }
+
+  const playerRaceRun = executePythonFunction(playerCode, problem.fnName, randomTest.args, runOpts);
 
   if (playerRaceRun.status === 'STEP_LIMIT') {
-    return {
-      tier: 'HARD_FAIL',
-      playerSteps: MAX_OPERATION_STEPS,
-      botSteps,
+    return fail('STEP_LIMIT', `Quá ${stepLimit} bước`, {
+      playerSteps: stepLimit,
       playerTrace: playerRaceRun.tracePoints,
-      botTrace: botRun.tracePoints,
-      isLuckUpset: false,
-      shouldRacePlayback: false,
-      reasonShort: `Quá tải > ${MAX_OPERATION_STEPS} bước`,
       stepLimitHit: true,
-    };
+      coachTip: coachTip({ kind: 'STEP_LIMIT', code: playerCode }),
+    });
   }
 
   if (playerRaceRun.status === 'SYNTAX_ERROR' || playerRaceRun.status === 'RUNTIME_ERROR') {
-    if (shieldAvailable) {
-      return {
-        tier: 'TIER3_NEAR_MISS',
-        playerSteps: playerRaceRun.steps,
-        botSteps,
-        playerTrace: playerRaceRun.tracePoints,
-        botTrace: botRun.tracePoints,
-        isLuckUpset: false,
-        shouldRacePlayback: false,
-        reasonShort: `Dòng ${playerRaceRun.errorLine ?? 1}: ${playerRaceRun.errorMessage ?? 'Lỗi cú pháp'}`,
-        errorLine: playerRaceRun.errorLine ?? 1,
-        stepLimitHit: false,
-      };
-    }
-    return {
-      tier: 'HARD_FAIL',
+    const kind: CoachKind = playerRaceRun.status === 'SYNTAX_ERROR' ? 'SYNTAX' : 'RUNTIME';
+    const line = playerRaceRun.errorLine ?? 1;
+    return fail(kind, `Lỗi dòng ${line}`, {
       playerSteps: playerRaceRun.steps,
-      botSteps,
       playerTrace: playerRaceRun.tracePoints,
-      botTrace: botRun.tracePoints,
-      isLuckUpset: false,
-      shouldRacePlayback: false,
-      reasonShort: `Dòng ${playerRaceRun.errorLine ?? 1}: ${playerRaceRun.errorMessage ?? 'Lỗi chạy code'}`,
-      errorLine: playerRaceRun.errorLine ?? 1,
-      stepLimitHit: false,
-    };
+      errorLine: line,
+      coachTip: coachTip({ kind, errorMessage: playerRaceRun.errorMessage, code: playerCode }),
+    });
   }
 
-  // 2. Check Anti-Hardcode Sanity Cases (separate from displayed examples)
-  let sanityPassed = 0;
-  let failedSanity: { got: unknown; expected: unknown } | null = null;
-  for (const sc of quest.sanityCases) {
-    const r = executePythonFunction(playerCode, quest.fnName, sc.args);
-    if (r.status === 'OK' && deepEqual(r.output, sc.expected)) {
-      sanityPassed++;
-    } else if (!failedSanity) {
-      failedSanity = { got: r.output, expected: sc.expected };
-    }
+  // Chấm đúng/sai: test ngẫu nhiên + toàn bộ sanity case (chống viết cứng đáp án).
+  const cases: { got: unknown; expected: unknown; ok: boolean; status: string }[] = [
+    {
+      got: playerRaceRun.output,
+      expected: randomTest.expected,
+      ok: deepEqual(playerRaceRun.output, randomTest.expected),
+      status: playerRaceRun.status,
+    },
+  ];
+  for (const sc of problem.sanityCases) {
+    const r = executePythonFunction(playerCode, problem.fnName, sc.args, runOpts);
+    cases.push({ got: r.output, expected: sc.expected, ok: r.status === 'OK' && deepEqual(r.output, sc.expected), status: r.status });
   }
+  const passed = cases.filter((c) => c.ok).length;
 
-  const raceMatched = deepEqual(playerRaceRun.output, randomTest.expected);
-
-  // 3. Evaluate Tier 3 (Near-Miss Shield) if output slightly missed and shield is ready
-  if (!raceMatched || sanityPassed < quest.sanityCases.length) {
-    const mismatchGot = !raceMatched ? playerRaceRun.output : failedSanity?.got;
-    const mismatchExp = !raceMatched ? randomTest.expected : failedSanity?.expected;
+  if (passed < cases.length) {
+    const firstBad = cases.find((c) => !c.ok)!;
+    const crashed = cases.some((c) => c.status !== 'OK');
     const nearMiss =
-      isNearMissOutput(mismatchGot, mismatchExp) ||
-      (raceMatched && sanityPassed > 0) ||
-      (!raceMatched && sanityPassed === quest.sanityCases.length);
+      !crashed &&
+      (cases.filter((c) => !c.ok).every((c) => isNearMissOutput(c.got, c.expected, problem.nearMissKind)) ||
+        passed >= cases.length - 1);
 
-    if (shieldAvailable && nearMiss) {
+    let errorKind: CoachKind = 'WRONG';
+    if (firstBad.got === null || firstBad.got === undefined) errorKind = 'NO_RETURN';
+    else if (!sameKind(firstBad.got, firstBad.expected)) errorKind = 'WRONG_TYPE';
+
+    const reasonShort = `${formatShort(firstBad.got)} ≠ ${formatShort(firstBad.expected)}`;
+    const tip = coachTip({ kind: errorKind, code: playerCode, got: firstBad.got, expected: firstBad.expected });
+
+    if (shieldAvailable && nearMiss && errorKind === 'WRONG') {
       return {
+        ...base,
         tier: 'TIER3_NEAR_MISS',
         playerSteps: playerRaceRun.steps,
-        botSteps,
         playerTrace: playerRaceRun.tracePoints,
-        botTrace: botRun.tracePoints,
-        isLuckUpset: false,
         shouldRacePlayback: false,
-        playerOutput: mismatchGot,
-        expectedOutput: mismatchExp,
-        reasonShort: `Got ${formatShort(mismatchGot)} ≠ ${formatShort(mismatchExp)}`,
+        playerOutput: firstBad.got,
+        expectedOutput: firstBad.expected,
+        reasonShort,
         stepLimitHit: false,
+        errorKind,
+        coachTip: tip,
       };
     }
-
-    // Wrong output on race test (still plays short race crash visual unless sanity-hardcode failed)
-    return {
-      tier: 'HARD_FAIL',
+    return fail(errorKind, reasonShort, {
       playerSteps: playerRaceRun.steps,
-      botSteps,
       playerTrace: playerRaceRun.tracePoints,
-      botTrace: botRun.tracePoints,
-      isLuckUpset: false,
-      shouldRacePlayback: !raceMatched ? true : false,
-      playerOutput: mismatchGot,
-      expectedOutput: mismatchExp,
-      reasonShort: `Got ${formatShort(mismatchGot)} ≠ ${formatShort(mismatchExp)}`,
-      stepLimitHit: false,
-    };
+      shouldRacePlayback: false,
+      playerOutput: firstBad.got,
+      expectedOutput: firstBad.expected,
+      coachTip: tip,
+    });
   }
 
-  // 4. Both Sanity + Random Race Test PASSED 100%! Now compare algorithmic speed!
+  // Đúng hết. Số bước chỉ dùng để thưởng, và chỉ ở cấp 3.
   const playerSteps = Math.max(1, playerRaceRun.steps);
-  const playerWonSpeed =
-    playerSteps < botSteps || (playerSteps === botSteps && playerElapsedMs <= botSimulatedSubmitMs);
+  const speedBonus = level === 3 && playerSteps <= botSteps;
+  const fastBonus = playerElapsedMs <= botSimulatedSubmitMs;
+  const tier: ValidationTier = level === 3 && !speedBonus ? 'TIER2_VALID_SLOW' : 'TIER1_WIN';
 
-  if (playerWonSpeed) {
-    // Luck Upset bonus (+5 DMG critical) when random test favored early exit / skewed profile
-    const isLuckUpset =
-      (randomTest.profile === 'BEST' || randomTest.profile === 'SKEWED') &&
-      playerSteps <= Math.ceil(botSteps * 0.72);
-
-    return {
-      tier: 'TIER1_WIN',
-      playerSteps,
-      botSteps,
-      playerTrace: playerRaceRun.tracePoints,
-      botTrace: botRun.tracePoints,
-      isLuckUpset,
-      shouldRacePlayback: true,
-      playerOutput: playerRaceRun.output,
-      expectedOutput: randomTest.expected,
-      reasonShort: isLuckUpset
-        ? `Lật kèo · ${playerSteps} vs ${botSteps} bước`
-        : `${playerSteps} vs ${botSteps} bước`,
-      stepLimitHit: false,
-    };
-  }
-
-  // Tier 2: Valid logic, just slower than Bot -> gentle penalty, no harsh red fail!
   return {
-    tier: 'TIER2_VALID_SLOW',
+    ...base,
+    tier,
     playerSteps,
-    botSteps,
     playerTrace: playerRaceRun.tracePoints,
-    botTrace: botRun.tracePoints,
-    isLuckUpset: false,
+    isLuckUpset: speedBonus,
+    speedBonus,
+    fastBonus,
     shouldRacePlayback: true,
     playerOutput: playerRaceRun.output,
     expectedOutput: randomTest.expected,
-    reasonShort: `Đúng · ${playerSteps} vs ${botSteps} bước`,
+    reasonShort: level === 3 ? `${playerSteps} vs ${botSteps} bước` : 'Đúng',
     stepLimitHit: false,
   };
 }
@@ -437,7 +488,7 @@ export function evaluateTowerBossDuel(req: TowerBossDuelRequest): DuelEvaluation
       const mismatchGot = !raceMatched ? playerRaceRun.output : failedSanity?.got;
       const mismatchExp = !raceMatched ? randomTest.expectedReturn : failedSanity?.expected;
       const nearMiss =
-        isNearMissOutput(mismatchGot, mismatchExp) ||
+        isNearMissOutput(mismatchGot, mismatchExp, 'index') ||
         (raceMatched && sanityPassed > 0) ||
         (!raceMatched && sanityPassed === boss.sanityCases.length);
       return {

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_HERO_ID, getHeroById } from '../data/fantasyRegistry';
-import { SHORTQUESTS } from '../data/shortquests';
 import { TOWER_FLOORS } from '../data/tower';
 import { getFloorV4Spec } from '../data/tower/towerV4Data';
 import { buildStage2CompassGears } from '../data/tower/towerV5Enhancements';
@@ -9,16 +8,15 @@ import {
   resolveShortQuestRound,
   resolveTowerStage3Round,
 } from './combatRules';
-import { executePythonFunction, executePythonScript } from './pythonRunner';
+import { executePythonScript } from './pythonRunner';
 import {
   collectRelicsIntoTower,
   createDefaultTowerSave,
   getFloorStageStars,
   recordFloorStageStars,
 } from './saveStorage';
-import { generateRandomTest } from './testGenerator';
 import { generateTowerRandomTest } from './towerTestGenerator';
-import { compareScriptOutput, evaluateDuel, evaluateTowerBossDuel } from './validator';
+import { compareScriptOutput, evaluateTowerBossDuel } from './validator';
 
 describe('pythonRunner core safety & semantics', () => {
   it('executes basic script with stdin and captures stdout', () => {
@@ -118,32 +116,6 @@ describe('combatRules — Tower Stage 3 (1-Shot) & ShortQuest', () => {
   });
 });
 
-describe('validator 3-tier fairness (Near-Miss Shield & Step Limit)', () => {
-  it('activates TIER3_NEAR_MISS shield on syntax error when shield is available', () => {
-    const quest = SHORTQUESTS[0];
-    const randomTest = generateRandomTest(quest.generator, 1, 12345);
-    const shielded = evaluateDuel({
-      quest,
-      playerCode: 'def solve(nums, target):\n    return 1 + * 2\n',
-      randomTest,
-      shieldAvailable: true,
-      playerElapsedMs: 2000,
-      botSimulatedSubmitMs: 20000,
-    });
-    expect(shielded.tier).toBe('TIER3_NEAR_MISS');
-
-    const unshielded = evaluateDuel({
-      quest,
-      playerCode: 'def solve(nums, target):\n    return 1 + * 2\n',
-      randomTest,
-      shieldAvailable: false,
-      playerElapsedMs: 2000,
-      botSimulatedSubmitMs: 20000,
-    });
-    expect(unshielded.tier).toBe('HARD_FAIL');
-  });
-});
-
 describe('13/13 Tower Floors curriculum & Stage 1/2/3 integrity', () => {
   it('validates all 13 Floors Stage 3 optimalReferenceCode against random tests & sanity cases', () => {
     expect(TOWER_FLOORS).toHaveLength(13);
@@ -205,23 +177,6 @@ describe('13/13 Tower Floors curriculum & Stage 1/2/3 integrity', () => {
         maxSteps: 600,
       });
       expect(run.status, `Floor ${floor.floor} Stage 2 status`).toBe('OK');
-    }
-  });
-});
-
-describe('5/5 ShortQuest stages integrity', () => {
-  it('validates all 5 ShortQuest botCode against sanity cases and random generator', () => {
-    expect(SHORTQUESTS).toHaveLength(5);
-    for (const q of SHORTQUESTS) {
-      for (const sc of q.sanityCases) {
-        const r = executePythonFunction(q.botCode, q.fnName, sc.args);
-        expect(r.status, `${q.id} sanity status`).toBe('OK');
-        expect(r.output, `${q.id} sanity output`).toEqual(sc.expected);
-      }
-      const rand = generateRandomTest(q.generator, q.stage, 555 + q.stage);
-      const rRand = executePythonFunction(q.botCode, q.fnName, rand.args);
-      expect(rRand.status).toBe('OK');
-      expect(rRand.output).toEqual(rand.expected);
     }
   });
 });

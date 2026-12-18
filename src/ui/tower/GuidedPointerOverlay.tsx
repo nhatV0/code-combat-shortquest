@@ -6,6 +6,8 @@ interface GuidedPointerOverlayProps {
   label: string; // <= 5 words ultra-concise action hint
   stepText?: string;
   onSkip: () => void;
+  /** Nhãn nút bên phải (mặc định "Bỏ qua"). Đấu trường v8 dùng "Tiếp ›" để đi từng bước. */
+  skipLabel?: string;
 }
 
 interface TargetRect {
@@ -26,6 +28,7 @@ export function GuidedPointerOverlay({
   label,
   stepText,
   onSkip,
+  skipLabel = 'Bỏ qua',
 }: GuidedPointerOverlayProps) {
   const [rect, setRect] = useState<TargetRect | null>(null);
 
@@ -102,7 +105,7 @@ export function GuidedPointerOverlay({
           onClick={onSkip}
           className="ml-1 min-h-[44px] cursor-pointer rounded-lg border border-[#334155] bg-[#111827] px-3 font-code text-[11px] font-bold text-[#D6CBB8] hover:border-[#F7C95C] hover:text-[#FFF8E7]"
         >
-          Bỏ qua
+          {skipLabel}
         </button>
       </div>
     </div>

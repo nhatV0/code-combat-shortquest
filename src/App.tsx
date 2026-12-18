@@ -10,6 +10,7 @@ import { DEFAULT_HERO_ID } from './data/fantasyRegistry';
 import {
   createDefaultTowerSave,
   getFloorProgress,
+  isArenaActiveMatch,
   loadSaveDataV4,
   LocalDemoAuthAdapter,
   persistSaveDataV4,
@@ -21,6 +22,7 @@ import {
   type TowerProgressSave,
 } from './engine/saveStorage';
 import { soundFx } from './audio/soundFx';
+import { loadArenaStore, persistArenaStore, type ArenaStoreV8 } from './engine/arenaLog';
 import { useReducedMotion } from './ui/hooks/useReducedMotion';
 
 type AppMode = 'BOOT' | 'LOGIN_GATE' | 'CITY_LANDING' | 'TOWER' | 'SHORTQUEST';
@@ -42,6 +44,15 @@ export function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [assets, setAssets] = useState<LoadedAssetMap>({});
   const [save, setSave] = useState<CodeCombatSaveV4>(() => loadSaveDataV4());
+  const [arenaStore, setArenaStore] = useState<ArenaStoreV8>(() => loadArenaStore());
+
+  const updateArenaStore = useCallback((updater: (prev: ArenaStoreV8) => ArenaStoreV8) => {
+    setArenaStore((prev) => {
+      const next = updater(prev);
+      persistArenaStore(next);
+      return next;
+    });
+  }, []);
 
   // Boot: preload all runtime assets & initialize shared Web Worker
   useEffect(() => {
@@ -163,16 +174,6 @@ export function App() {
     [updateSave]
   );
 
-  const handleResetShortQuest = useCallback(() => {
-    updateSave((prev) => ({
-      ...prev,
-      shortQuest: {
-        activeMatch: null,
-        records: { wins: 0, losses: 0, bestCombo: 0, bestAvgSteps: null, totalMatches: 0 },
-      },
-    }));
-  }, [updateSave]);
-
   const handleResetEverything = useCallback(() => {
     const fresh = resetSaveDataV4();
     soundFx.setMuted(fresh.muted);
@@ -237,8 +238,11 @@ export function App() {
         records={save.shortQuest.records}
         muted={save.muted}
         reducedMotion={reducedMotion}
+        profile={LocalDemoAuthAdapter.getActiveProfile(save.auth) ?? FALLBACK_PROFILE}
+        profiles={save.auth.profiles.length ? save.auth.profiles : [FALLBACK_PROFILE]}
+        arenaStore={arenaStore}
+        onUpdateArenaStore={updateArenaStore}
         onSaveShortQuest={handleSaveShortQuest}
-        onResetShortQuest={handleResetShortQuest}
         onToggleMute={handleToggleMute}
         onGoHome={() => setMode('CITY_LANDING')}
       />
@@ -256,8 +260,10 @@ export function App() {
       unlockedFloor={save.tower.unlockedFloor}
       graduated={save.tower.graduated}
       shortQuestRecords={save.shortQuest.records}
-      hasActiveShortQuest={save.shortQuest.activeMatch !== null}
-      activeShortQuestStage={save.shortQuest.activeMatch?.stage ?? null}
+      hasActiveShortQuest={isArenaActiveMatch(save.shortQuest.activeMatch)}
+      activeShortQuestStage={
+        isArenaActiveMatch(save.shortQuest.activeMatch) ? save.shortQuest.activeMatch.stage : null
+      }
       muted={save.muted}
       onEnterTower={() => setMode('TOWER')}
       onEnterShortQuest={() => setMode('SHORTQUEST')}
