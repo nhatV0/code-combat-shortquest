@@ -441,7 +441,7 @@ export function FloorStage1Blocks({
                           : { type: 'spring', stiffness: 280, damping: 24 }
                       }
                       style={{ marginLeft: `${Math.min(entry.indent * 16, 48)}px` }}
-                      className="relative flex min-h-[52px] items-center justify-between gap-2 px-4 py-2"
+                      className="relative flex min-h-[52px] items-center justify-between gap-2 py-2 pl-[12%] pr-[4%] sm:pr-[8%]"
                     >
                       <img
                         src={assetUrl('propRuneBlockTile')}
@@ -462,7 +462,7 @@ export function FloorStage1Blocks({
                         <span className="pointer-events-none absolute inset-1 rounded-md bg-[#34D399]/22" />
                       )}
 
-                      <div className="relative z-10 min-w-0 flex-1 text-xs font-extrabold text-[#2B1B10] sm:text-sm">
+                      <div className="relative z-10 min-w-0 flex-1 text-xs font-extrabold text-[#2B1B10] [overflow-wrap:anywhere] sm:text-sm">
                         {entry.lines.map((ln, li) => (
                           <div key={li}>
                             <GlossaryCodeLine code={ln.trimStart()} tone="light" />
@@ -536,7 +536,7 @@ export function FloorStage1Blocks({
                       data-guide-target={guideAttr}
                       disabled={used || isBusy}
                       onClick={() => handleAddBlock(block.id)}
-                      className="relative flex min-h-[52px] flex-1 cursor-pointer items-center justify-between gap-2 border-0 bg-transparent px-4 py-2 text-left transition-transform active:scale-[0.98] disabled:cursor-not-allowed"
+                      className="relative flex min-h-[52px] flex-1 cursor-pointer items-center justify-between gap-2 border-0 bg-transparent py-2 pl-[12%] pr-[8%] text-left transition-transform active:scale-[0.98] disabled:cursor-not-allowed"
                     >
                       <img
                         src={assetUrl('propRuneBlockTile')}

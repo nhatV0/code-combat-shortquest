@@ -256,6 +256,27 @@ export function FantasySafeFrame({
   contentClassName = '',
   artClassName = '',
 }: FantasySafeFrameProps) {
+  // Rune tablet: 9-slice border-image so the ornate rim keeps a fixed thickness no matter how many
+  // blocks are stacked (object-fill stretched the rim with the content height and blocks overlapped it).
+  if (frameKey === 'propRuneTabletFrame') {
+    return (
+      <div className={`relative ${className}`}>
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 border-solid [border-width:40px] sm:[border-width:52px] ${artClassName}`}
+          style={{
+            borderImageSource: `url("${assetUrl(frameKey)}")`,
+            borderImageSlice: '92 fill',
+            borderImageRepeat: 'stretch',
+          }}
+        />
+        <div className={`relative z-10 w-full px-[34px] py-[48px] sm:px-[68px] sm:py-[64px] ${contentClassName}`}>
+          {children}
+        </div>
+      </div>
+    );
+  }
+
   const defaultPadding =
     frameKey === 'propQuestScroll'
       ? 'px-[21%] py-6 sm:px-[19%] sm:py-6'
