@@ -4,6 +4,8 @@ import { CityLandingScreen } from './ui/fantasy/CityLandingScreen';
 import { LoginGateScreen } from './ui/fantasy/LoginGateScreen';
 import { ShortQuestMode } from './ui/ShortQuestMode';
 import { TowerMode } from './ui/tower/TowerMode';
+import { RobotMode } from './ui/robot/RobotMode';
+import { clearRobotSave, createDefaultRobotSave, getRobotTotals, loadRobotSave, type RobotSaveV1 } from './engine/robot/robotProgress';
 import { TOWER_FLOORS } from './data/tower';
 import { WorkerCodeRunnerAdapter } from './engine/codeRunnerAdapter';
 import { DEFAULT_HERO_ID } from './data/fantasyRegistry';
@@ -23,7 +25,7 @@ import {
 import { soundFx } from './audio/soundFx';
 import { useReducedMotion } from './ui/hooks/useReducedMotion';
 
-type AppMode = 'BOOT' | 'LOGIN_GATE' | 'CITY_LANDING' | 'TOWER' | 'SHORTQUEST';
+type AppMode = 'BOOT' | 'LOGIN_GATE' | 'CITY_LANDING' | 'TOWER' | 'SHORTQUEST' | 'ROBOT';
 
 const FALLBACK_PROFILE: LocalDemoProfile = {
   id: 'demo_guest',
@@ -42,6 +44,7 @@ export function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [assets, setAssets] = useState<LoadedAssetMap>({});
   const [save, setSave] = useState<CodeCombatSaveV4>(() => loadSaveDataV4());
+  const [robotSave, setRobotSave] = useState<RobotSaveV1>(() => loadRobotSave());
 
   // Boot: preload all runtime assets & initialize shared Web Worker
   useEffect(() => {
@@ -62,6 +65,8 @@ export function App() {
         const debugScreen = params.get('debug') === 'rig' ? params.get('screen') : null;
         if (debugScreen === 'shortquest') {
           setMode('SHORTQUEST');
+        } else if (debugScreen === 'robot') {
+          setMode('ROBOT');
         } else if (debugScreen === 'tower') {
           setMode('TOWER');
         } else {
@@ -75,6 +80,8 @@ export function App() {
         const debugScreen = params.get('debug') === 'rig' ? params.get('screen') : null;
         if (debugScreen === 'shortquest') {
           setMode('SHORTQUEST');
+        } else if (debugScreen === 'robot') {
+          setMode('ROBOT');
         } else if (debugScreen === 'tower') {
           setMode('TOWER');
         } else {
@@ -177,6 +184,8 @@ export function App() {
     const fresh = resetSaveDataV4();
     soundFx.setMuted(fresh.muted);
     setSave(fresh);
+    clearRobotSave();
+    setRobotSave(createDefaultRobotSave());
   }, []);
 
   if (mode === 'BOOT') {
@@ -245,8 +254,23 @@ export function App() {
     );
   }
 
+  if (mode === 'ROBOT') {
+    return (
+      <RobotMode
+        runner={runnerRef.current}
+        save={robotSave}
+        onSaveChange={setRobotSave}
+        reducedMotion={reducedMotion}
+        muted={save.muted}
+        onToggleMute={handleToggleMute}
+        onGoHome={() => setMode('CITY_LANDING')}
+      />
+    );
+  }
+
   // CITY_LANDING — Gunny-style Fantasy Kingdom City Map (2 Static Fortresses + 5 Spinning Blue Dungeons)
   const clearedFloors = TOWER_FLOORS.filter((f) => getFloorProgress(save.tower, f.floor).bossDone).length;
+  const robotTotals = getRobotTotals(robotSave);
   const activeProfile = LocalDemoAuthAdapter.getActiveProfile(save.auth) ?? FALLBACK_PROFILE;
 
   return (
@@ -261,6 +285,9 @@ export function App() {
       muted={save.muted}
       onEnterTower={() => setMode('TOWER')}
       onEnterShortQuest={() => setMode('SHORTQUEST')}
+      onEnterRobot={() => setMode('ROBOT')}
+      robotClearedLevels={robotTotals.cleared}
+      robotTotalLevels={robotTotals.total}
       onToggleMute={handleToggleMute}
       onResetEverything={handleResetEverything}
       onBackToLogin={handleBackToLogin}
