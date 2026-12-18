@@ -133,7 +133,7 @@ function PidChart({ lab, samples, shown }: { lab: PidLabKind; samples: PidSample
   return (
     <figure className="rounded-2xl border-2 border-[#C88F2B]/70 bg-[#131A26] p-3">
       <figcaption className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-code text-[11px] font-bold">
-        <span className="text-[#FFF8E7]">Đồ thị theo thời gian ({spec.duration}s)</span>
+        <span className="text-[#FFF8E7]">⏱ {spec.duration}s</span>
         <span className="flex items-center gap-1 text-[#7DD3FC]">
           <span className="inline-block h-0.5 w-4 bg-[#7DD3FC]" /> sai_so
         </span>
@@ -154,7 +154,12 @@ function PidChart({ lab, samples, shown }: { lab: PidLabKind; samples: PidSample
         {ePts && <polyline points={ePts} fill="none" stroke="#7DD3FC" strokeWidth="2.25" vectorEffect="non-scaling-stroke" />}
       </svg>
       {samples.length === 0 && (
-        <p className="mt-2 text-xs text-[#D6CBB8]">Bấm "Chạy" để xem cỗ xe phản ứng với dây cương của bạn.</p>
+        <p className="mt-2 flex items-center gap-1.5 font-code text-xs font-bold text-[#D6CBB8]">
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#F4B942] text-[#2B1B10]">
+            <svg viewBox="0 0 24 24" className="h-3 w-3" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor" /></svg>
+          </span>
+          → đồ thị
+        </p>
       )}
     </figure>
   );

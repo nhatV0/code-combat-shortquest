@@ -12,6 +12,7 @@ import {
 } from '../../engine/robot/robotProgress';
 import { RobotLevelScreen } from './RobotLevelScreen';
 import { soundFx } from '../../audio/soundFx';
+import { Icon } from './robotIcons';
 
 interface RobotModeProps {
   runner: CodeRunnerAdapter | null;
@@ -22,6 +23,14 @@ interface RobotModeProps {
   onToggleMute: () => void;
   onGoHome: () => void;
 }
+
+const LEGEND: { assets: AssetKey[]; fantasy: string; robot: string }[] = [
+  { assets: ['robotCarriageSide'], fantasy: 'Cỗ Xe Ma Thuật', robot: 'Robot' },
+  { assets: ['robotCrystalEye'], fantasy: 'Mắt Pha Lê', robot: 'Cảm biến' },
+  { assets: [], fantasy: 'Đá Dò Rune', robot: 'Dò line' },
+  { assets: ['robotMazeScroll', 'robotCompass'], fantasy: 'Bản Đồ · La Bàn', robot: 'Mê cung' },
+  { assets: ['robotReins'], fantasy: 'Dây Cương', robot: 'PID' },
+];
 
 const CHAPTER_ART: Record<number, AssetKey> = {
   1: 'robotCarriageSide',
@@ -88,34 +97,62 @@ export function RobotMode({ runner, save, onSaveChange, reducedMotion, muted, on
         <button
           type="button"
           onClick={onGoHome}
-          className="flex min-h-[44px] cursor-pointer items-center rounded-xl border-2 border-[#C88F2B]/80 bg-[#1E2538]/92 px-3.5 font-code text-xs font-bold text-[#F7C95C] shadow-md transition hover:border-[#F7C95C] focus-visible:outline-2 focus-visible:outline-[#F7C95C]"
+          aria-label="Về Thành phố"
+          title="Về Thành phố"
+          className="flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border-2 border-[#C88F2B]/80 bg-[#1E2538]/92 px-3 font-code text-xs font-bold text-[#F7C95C] shadow-md transition hover:border-[#F7C95C] focus-visible:outline-2 focus-visible:outline-[#F7C95C]"
         >
-          ← Thành phố
+          <Icon name="back" className="h-4 w-4" />
+          <img src={assetUrl('robotPortalGate')} alt="" className="h-7 w-7 object-contain" />
         </button>
         <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl border-2 border-[#C88F2B] bg-[#1E2538]/92 px-3 py-1.5 shadow-md">
           <img src={assetUrl('robotCarriageSide')} alt="" className="h-10 w-12 shrink-0 object-contain" />
           <div className="min-w-0">
             <h1 className="font-fantasy truncate text-sm font-bold sm:text-lg">Học Viện Cỗ Xe Ma Thuật</h1>
             <p className="truncate font-code text-[11px] font-bold text-[#F7C95C]">
-              Lập trình robot bằng Python · {totals.cleared}/{totals.total} màn · {totals.stars}/{totals.maxStars} sao
+              Robot · Python · {totals.cleared}/{totals.total} màn · {totals.stars}/{totals.maxStars} ★
             </p>
           </div>
         </div>
         <button
           type="button"
           onClick={onToggleMute}
-          className="flex min-h-[44px] cursor-pointer items-center rounded-xl border-2 border-[#C88F2B]/80 bg-[#1E2538]/92 px-3.5 font-code text-xs font-bold text-[#FFF8E7] shadow-md hover:border-[#F7C95C] focus-visible:outline-2 focus-visible:outline-[#F7C95C]"
+          aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+          aria-pressed={!muted}
+          title={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+          className="flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border-2 border-[#C88F2B]/80 bg-[#1E2538]/92 px-2.5 text-[#FFF8E7] shadow-md hover:border-[#F7C95C] focus-visible:outline-2 focus-visible:outline-[#F7C95C]"
         >
-          {muted ? 'ÂM: OFF' : 'ÂM: SFX'}
+          <Icon name={muted ? 'soundOff' : 'soundOn'} className="h-5 w-5" />
         </button>
       </header>
 
       <main className="relative z-10 mx-auto flex max-w-[1200px] flex-col gap-4 px-3 pb-10 sm:px-4">
-        <p className="max-w-3xl rounded-2xl border-2 border-[#C88F2B]/60 bg-[#1E2538]/88 p-3 text-sm leading-relaxed">
-          Cỗ xe ma thuật của Pháp Sư chính là <b className="text-[#F7C95C]">robot</b> của bạn: Mắt Pha Lê là <b>cảm biến khoảng cách</b>,
-          Đá Dò Rune là <b>cảm biến dò line</b>, Bản Đồ Cổ và La Bàn giúp <b>giải mê cung</b>, còn Dây Cương Phép Thuật là bộ
-          <b> điều khiển PID</b>. Viết câu thần chú Python để điều khiển cỗ xe qua 6 chương.
-        </p>
+        {/* Picture legend: fantasy object = robotics part */}
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-5 [&>li:last-child:nth-child(odd)]:col-span-2 sm:[&>li:last-child:nth-child(odd)]:col-span-1" aria-label="Chú giải: đồ vật phép thuật ứng với bộ phận robot">
+          {LEGEND.map((it) => (
+            <li
+              key={it.robot}
+              className="flex items-center gap-2 rounded-2xl border-2 border-[#C88F2B]/60 bg-[#1E2538]/90 p-2"
+              title={`${it.fantasy} = ${it.robot}`}
+            >
+              <span className="flex shrink-0 -space-x-2">
+                {it.assets.length === 0 && (
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#0B0F17]">
+                    <Icon name="rune" className="h-9 w-9" />
+                  </span>
+                )}
+                {it.assets.map((a) => (
+                  <img key={a} src={assetUrl(a)} alt="" className="h-11 w-11 object-contain" draggable={false} />
+                ))}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-[11px] font-semibold text-[#F7C95C]">{it.fantasy}</span>
+                <span className="flex items-center gap-1 font-code text-xs font-black text-[#FFF8E7]">
+                  <span className="text-[#7DD3FC]">=</span> {it.robot}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
 
         {ROBOT_CHAPTERS.map((ch) => {
           const levels = ROBOT_LEVELS.filter((l) => l.chapter === ch.id);
@@ -129,7 +166,7 @@ export function RobotMode({ runner, save, onSaveChange, reducedMotion, muted, on
                     {ch.title}
                   </h2>
                   <p className="font-code text-[11px] font-bold text-[#F7C95C]">
-                    {ch.fantasy} · <span className="text-[#7DD3FC]">{ch.subtitle}</span>
+                    <span className="text-[#7DD3FC]">{ch.subtitle}</span>
                   </p>
                 </div>
                 <span className="shrink-0 rounded-lg bg-[#131A26] px-2 py-1 font-code text-[11px] font-bold text-[#FFF8E7]">
@@ -190,9 +227,13 @@ export function RobotMode({ runner, save, onSaveChange, reducedMotion, muted, on
             type="button"
             onClick={() => update({ ...save, unlockAll: !save.unlockAll })}
             aria-pressed={save.unlockAll}
-            className="min-h-[44px] cursor-pointer rounded-xl border-2 border-[#C88F2B]/60 bg-[#1E2538]/92 px-3 font-code text-xs font-bold text-[#D6CBB8] hover:border-[#F7C95C] focus-visible:outline-2 focus-visible:outline-[#F7C95C]"
+            title="Dành cho giáo viên"
+            className={`flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border-2 px-3 font-code text-xs font-bold hover:border-[#F7C95C] focus-visible:outline-2 focus-visible:outline-[#F7C95C] ${
+              save.unlockAll ? 'border-[#F7C95C] bg-[#2A2210] text-[#F7C95C]' : 'border-[#C88F2B]/60 bg-[#1E2538]/92 text-[#D6CBB8]'
+            }`}
           >
-            {save.unlockAll ? 'Giáo viên: đang mở mọi màn' : 'Giáo viên: mở khóa mọi màn'}
+            <Icon name="key" className="h-4 w-4" />
+            {save.unlockAll ? 'GV: đã mở hết' : 'GV: mở hết màn'}
           </button>
         </div>
       </main>
