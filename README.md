@@ -1,8 +1,17 @@
-# Code Combat — Vương Quốc Ma Pháp (`v7.0.0`)
+# Code Combat — Vương Quốc Ma Pháp (`v8.0.0`)
 
 Web Game EdTech luyện lập trình Python 3 cho học sinh lớp 10 (Tin học 10 KNTT, Bài 16 → Bài 28) kết hợp Đấu trường **ShortQuest 1v1**, hoàn thiện **100% thuần Fantasy Vương quốc Ma Pháp** trên kiến trúc 5 lớp chuẩn (`src/engine/`, `src/render/`, `src/data/`, `src/audio/`, `src/ui/`) kèm bộ kiểm thử tự động **Vitest** và **PWA Offline**.
 
-## Điểm mới ở phiên bản `v7.0.0` (Tái cấu trúc Thuần Fantasy & Chặng 3 1-Shot)
+## Điểm mới ở phiên bản `v8.0.0` — Học Viện Cỗ Xe Ma Thuật (lập trình Robot)
+- Chế độ mới vào từ cổng **Học Viện Cỗ Xe** trên bản đồ Thành phố (và nút **Robot** ở thanh dock mobile).
+- **Cỗ xe ngựa của Pháp Sư là robot**; cảm biến được hình tượng hóa: Mắt Pha Lê (khoảng cách), Chuông Báo Quái, Đá Dò Rune (dò line), Bản Đồ Cổ + La Bàn (mê cung), Dây Cương Phép Thuật (PID).
+- **6 chương · 21 màn** đếm từ `src/data/robot/robotLevels.ts`: Lệnh tuần tự (4) → Vòng lặp & hàm (4) → Cảm biến & rẽ nhánh (4) → Dò Đường Rune (2) → Giải mê cung bám tường / BFS-Flood fill (3) → Phòng thí nghiệm PID: P, PD, PID, PID dò line (4).
+- Màn nhiều **bản đồ biến thể** chống code cứng; chấm 3 sao; phát lại từng bước 1×/2×/4×; đồ thị sai số và lực cho PID.
+- Engine thuần TS chạy trong Web Worker (`src/engine/robot/`), `70` test Vitest mới (tổng `84`) kiểm lời giải mẫu trên mọi biến thể.
+- `17` ảnh runtime mới trong `public/assets/robot/` tạo bằng Gemini Nano Banana 3, tách nền/cắt bằng `scripts/process-robot-assets.py` từ ảnh gốc `design/source/robot/`.
+- Kế hoạch chi tiết: [`docs/ROBOT_SPEC.md`](docs/ROBOT_SPEC.md).
+
+## Phiên bản `v7.0.0` (Tái cấu trúc Thuần Fantasy & Chặng 3 1-Shot)
 - **Chặng 3 Tháp Tân Thủ — Luật 1-Shot Dứt Điểm (`src/engine/combatRules.ts`):**
   - Đạt `TIER1_WIN` (đúng Output + đủ Sanity + số bước `<=` mục tiêu) **kết liễu 100% HP ngay trong 1 hiệp**, loại bỏ hoàn toàn việc phải bấm lặp lại cùng 1 đoạn code 2–3 hiệp.
   - `TIER2_VALID_SLOW` gây `50%` sát thương Trụ/Boss + `-15 HP` & mở gợi ý tối ưu ngay; `TIER3_NEAR_MISS` kích hoạt Khiên Pha Lê (`1` lần/hiệp).

@@ -1,5 +1,5 @@
 export const ASSET_BASE_URL = import.meta.env.BASE_URL || './';
-export const ASSET_VERSION = '20261218b';
+export const ASSET_VERSION = '20261218r';
 
 export const ASSETS = {
   // Fantasy Kingdom Login, City & Tower v3/v4 (16 runtime assets)
@@ -83,6 +83,25 @@ export const ASSETS = {
   heroMageBody: 'rigs/hero_mage/hero_mage_body.png',
   heroMageAvatar: 'rigs/hero_mage/hero_mage_avatar.png',
   rivalMageBody: 'rigs/shortquest_rival/rival_mage_body.png',
+
+  // Robot Academy v8.0: Gemini (Nano Banana 3) sprites, background keyed & cut by scripts/process-robot-assets.py
+  robotAcademyBg: 'robot/robot_academy_bg.webp',
+  robotCarriageSide: 'robot/carriage_side.png',
+  robotCarriageFront: 'robot/carriage_front.png',
+  robotCarriageBack: 'robot/carriage_back.png',
+  robotSlime: 'robot/monster_slime.png',
+  robotGoblin: 'robot/monster_goblin.png',
+  robotSkeleton: 'robot/monster_skeleton.png',
+  robotBoulder: 'robot/obstacle_boulder.png',
+  robotPillar: 'robot/obstacle_pillar.png',
+  robotBush: 'robot/obstacle_bush.png',
+  robotManaCrystal: 'robot/prop_mana_crystal.png',
+  robotPortalGate: 'robot/prop_portal_gate.png',
+  robotTileCobble: 'robot/tile_cobble.png',
+  robotCrystalEye: 'robot/icon_crystal_eye.png',
+  robotCompass: 'robot/icon_compass.png',
+  robotReins: 'robot/icon_reins.png',
+  robotMazeScroll: 'robot/icon_maze_scroll.png',
 
   // Shared Gate, VFX & UI Icons
   outputGateBase: 'props/output_gate_base.png',

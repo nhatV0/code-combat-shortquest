@@ -67,6 +67,8 @@ export interface CityDungeonSlotSpec {
   scaleY: number;
   z: number;
   spinDir: 'cw' | 'ccw';
+  /** When set, the portal is open and leads to this mode. */
+  activeMode?: 'ROBOT';
 }
 
 /** Locked step-game-3 coordinates for LOGIN_GATE (16:9 stage) */
@@ -145,8 +147,9 @@ export const CITY_DUNGEON_SLOTS: readonly CityDungeonSlotSpec[] = [
   },
   {
     id: 'dungeon_2',
-    name: 'Quảng Trường Học Viện',
-    hint: 'Tháp chưa khai mở · Sắp ra mắt',
+    name: 'Học Viện Cỗ Xe Ma Thuật',
+    hint: 'Lập trình robot · 21 màn · Đã mở',
+    activeMode: 'ROBOT',
     left: 43.0,
     top: 41.5,
     width: 8.8,
