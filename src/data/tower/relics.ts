@@ -1,4 +1,4 @@
-import type { AssetKey } from '../../assets/assetManifest';
+import type { AssetKey } from '../../render/assetManifest';
 import type { TowerStageGroup } from './types';
 
 export type RelicTierLabel = 'Dân Dã' | 'Rèn Luyện' | 'Tinh Chế' | 'Cống Phẩm Hoàng Gia';

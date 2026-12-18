@@ -4,30 +4,6 @@ export type ExecMode = 'script' | 'function';
 
 export type OutputMatchMode = 'exact_lines' | 'tokens' | 'float_tokens';
 
-export type DiagramId =
-  | 'DIA-16-01'
-  | 'DIA-17-01'
-  | 'DIA-18-01'
-  | 'DIA-19-01'
-  | 'DIA-19-02'
-  | 'DIA-20-01'
-  | 'DIA-20-02'
-  | 'DIA-21-01'
-  | 'DIA-21-02'
-  | 'DIA-22-01'
-  | 'DIA-22-02'
-  | 'DIA-23-01'
-  | 'DIA-23-02'
-  | 'DIA-24-01'
-  | 'DIA-24-02'
-  | 'DIA-25-01'
-  | 'DIA-25-02'
-  | 'DIA-26-01'
-  | 'DIA-27-01'
-  | 'DIA-27-02'
-  | 'DIA-28-01'
-  | 'DIA-28-02';
-
 export type TowerGeneratorKind =
   | 'tower_f01_mul_table'
   | 'tower_f02_time_split'
@@ -46,77 +22,6 @@ export type TowerGeneratorKind =
 export interface TowerExample {
   inputLabel: string;
   outputLabel: string;
-}
-
-export interface DiscoveryWarmup {
-  prompt: string;
-  options: string[];
-  correctIndex: number;
-  insight: string;
-}
-
-export interface LabStepCheck {
-  /** Expected execution status; defaults to 'OK'. Set to 'SYNTAX_ERROR' | 'RUNTIME_ERROR' | 'STEP_LIMIT' for intentional error-lab steps! */
-  expectStatus?: 'OK' | 'SYNTAX_ERROR' | 'RUNTIME_ERROR' | 'STEP_LIMIT';
-  /** Substring expected inside errorMessage when expectStatus !== 'OK' */
-  errorIncludes?: string;
-  /** Expected stdout match when expectStatus === 'OK' */
-  expectStdout?: string;
-  expectStdoutIncludes?: string;
-  matchMode?: OutputMatchMode;
-  /** Optional AST requirements */
-  requireBinOp?: string;
-  requireCall?: string;
-  requireDefFn?: string;
-  requireUsesFor?: boolean;
-  requireUsesWhile?: boolean;
-  requireUsesIf?: boolean;
-  requireUsesDel?: boolean;
-  requireUsesGlobal?: boolean;
-}
-
-export interface LabStepSpec {
-  id: string;
-  title: string;
-  instruction: string;
-  isErrorExperiment?: boolean;
-  starterCode: string;
-  stdinLines?: string[];
-  preboundVars?: Record<string, unknown>;
-  hint: string;
-  check: LabStepCheck;
-}
-
-export interface QuizQuestionSpec {
-  id: string;
-  prompt: string;
-  codeSnippet?: string;
-  options: [string, string, string, string];
-  correctIndex: 0 | 1 | 2 | 3;
-  explanation: string;
-}
-
-export interface MobTestCase {
-  stdinLines?: string[];
-  preboundVars?: Record<string, unknown>;
-  args?: unknown[];
-  expectedStdout?: string;
-  expectedReturn?: unknown;
-}
-
-export interface MobCodeTaskSpec {
-  title: string;
-  prompt: string;
-  isBugFix?: boolean;
-  execMode: ExecMode;
-  fnName?: string;
-  fnSignature: string;
-  starterCode: string;
-  examples: [TowerExample, TowerExample];
-  hintLine: string;
-  matchMode?: OutputMatchMode;
-  cases: MobTestCase[];
-  requireBinOp?: string;
 }
 
 export interface BossSanityCase {
@@ -153,18 +58,7 @@ export interface TowerFloorSpec {
   floor: number; // 1..13
   lessonNumber: number; // 16..28
   lessonTitle: string;
-  sgkPages: string;
   stageGroup: TowerStageGroup;
-  stageLabel: string;
   execMode: ExecMode;
-  accentHex: string;
-  unitSummary: string;
-  keyTakeaways: string[];
-  diagrams: DiagramId[];
-  warmup: DiscoveryWarmup;
-  labSteps: LabStepSpec[];
-  mobName: string;
-  quizQuestions: QuizQuestionSpec[];
-  mobTask: MobCodeTaskSpec;
   boss: FloorBossSpec;
 }

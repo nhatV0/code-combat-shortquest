@@ -1,24 +1,20 @@
 import {
   evaluateDuel,
-  evaluateMobCodeTask,
   evaluateTowerBossDuel,
-  runLabSandbox,
+  runScriptSandbox,
   type DuelEvaluationRequest,
   type DuelEvaluationResult,
-  type LabRunRequest,
-  type LabRunResult,
-  type MobCodeEvalRequest,
-  type MobCodeEvalResult,
+  type ScriptSandboxRequest,
   type TowerBossDuelRequest,
 } from './validator';
+import type { PyScriptExecResult } from './pythonRunner';
 
 export type WorkerInbound =
   | { id: number; kind: 'DUEL_SHORTQUEST'; payload: DuelEvaluationRequest }
-  | { id: number; kind: 'RUN_LAB'; payload: LabRunRequest }
-  | { id: number; kind: 'EVAL_MOB_CODE'; payload: MobCodeEvalRequest }
-  | { id: number; kind: 'DUEL_TOWER_BOSS'; payload: TowerBossDuelRequest };
+  | { id: number; kind: 'DUEL_TOWER_BOSS'; payload: TowerBossDuelRequest }
+  | { id: number; kind: 'RUN_SCRIPT'; payload: ScriptSandboxRequest };
 
-export type WorkerResultPayload = DuelEvaluationResult | LabRunResult | MobCodeEvalResult;
+export type WorkerResultPayload = DuelEvaluationResult | PyScriptExecResult;
 
 export interface WorkerOutbound {
   id: number;
@@ -30,10 +26,8 @@ self.onmessage = (event: MessageEvent<WorkerInbound>) => {
   const msg = event.data;
   try {
     let result: WorkerResultPayload;
-    if (msg.kind === 'RUN_LAB') {
-      result = runLabSandbox(msg.payload);
-    } else if (msg.kind === 'EVAL_MOB_CODE') {
-      result = evaluateMobCodeTask(msg.payload);
+    if (msg.kind === 'RUN_SCRIPT') {
+      result = runScriptSandbox(msg.payload);
     } else if (msg.kind === 'DUEL_TOWER_BOSS') {
       result = evaluateTowerBossDuel(msg.payload);
     } else {

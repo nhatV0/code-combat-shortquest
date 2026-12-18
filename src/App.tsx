@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { preloadGameAssets, type LoadedAssetMap } from './assets/assetManifest';
-import { CityLandingScreen } from './components/fantasy/CityLandingScreen';
-import { LoginGateScreen } from './components/fantasy/LoginGateScreen';
-import { ShortQuestMode } from './components/ShortQuestMode';
-import { TowerMode } from './components/tower/TowerMode';
+import { preloadGameAssets, type LoadedAssetMap } from './render/assetManifest';
+import { CityLandingScreen } from './ui/fantasy/CityLandingScreen';
+import { LoginGateScreen } from './ui/fantasy/LoginGateScreen';
+import { ShortQuestMode } from './ui/ShortQuestMode';
+import { TowerMode } from './ui/tower/TowerMode';
 import { TOWER_FLOORS } from './data/tower';
 import { WorkerCodeRunnerAdapter } from './engine/codeRunnerAdapter';
-import { DEFAULT_HERO_ID } from './game/fantasyRegistry';
+import { DEFAULT_HERO_ID } from './data/fantasyRegistry';
 import {
   createDefaultTowerSave,
   getFloorProgress,
@@ -19,9 +19,9 @@ import {
   type LocalDemoProfile,
   type SaveRecords,
   type TowerProgressSave,
-} from './game/saveStorage';
-import { soundFx } from './game/soundFx';
-import { useReducedMotion } from './hooks/useReducedMotion';
+} from './engine/saveStorage';
+import { soundFx } from './audio/soundFx';
+import { useReducedMotion } from './ui/hooks/useReducedMotion';
 
 type AppMode = 'BOOT' | 'LOGIN_GATE' | 'CITY_LANDING' | 'TOWER' | 'SHORTQUEST';
 
@@ -43,7 +43,7 @@ export function App() {
   const [assets, setAssets] = useState<LoadedAssetMap>({});
   const [save, setSave] = useState<CodeCombatSaveV4>(() => loadSaveDataV4());
 
-  // Boot: preload all 90 Runtime Assets (?v=20261215a) & initialize shared Web Worker
+  // Boot: preload all runtime assets & initialize shared Web Worker
   useEffect(() => {
     let active = true;
     soundFx.setMuted(save.muted);
@@ -58,12 +58,28 @@ export function App() {
         if (failed.length === Object.keys(images).length + failed.length) {
           setLoadError('Không thể tải tài nguyên đồ họa.');
         }
-        setMode('LOGIN_GATE');
+        const params = new URLSearchParams(window.location.search);
+        const debugScreen = params.get('debug') === 'rig' ? params.get('screen') : null;
+        if (debugScreen === 'shortquest') {
+          setMode('SHORTQUEST');
+        } else if (debugScreen === 'tower') {
+          setMode('TOWER');
+        } else {
+          setMode('LOGIN_GATE');
+        }
       })
       .catch(() => {
         if (active) {
           setLoadError('Lỗi khởi tạo tài nguyên.');
+          const params = new URLSearchParams(window.location.search);
+        const debugScreen = params.get('debug') === 'rig' ? params.get('screen') : null;
+        if (debugScreen === 'shortquest') {
+          setMode('SHORTQUEST');
+        } else if (debugScreen === 'tower') {
+          setMode('TOWER');
+        } else {
           setMode('LOGIN_GATE');
+        }
         }
       });
 

@@ -1,23 +1,19 @@
 import {
   evaluateDuel,
-  evaluateMobCodeTask,
   evaluateTowerBossDuel,
-  runLabSandbox,
+  runScriptSandbox,
   type DuelEvaluationRequest,
   type DuelEvaluationResult,
-  type LabRunRequest,
-  type LabRunResult,
-  type MobCodeEvalRequest,
-  type MobCodeEvalResult,
+  type ScriptSandboxRequest,
   type TowerBossDuelRequest,
 } from './validator';
+import type { PyScriptExecResult } from './pythonRunner';
 import type { WorkerInbound, WorkerOutbound } from './runner.worker';
 
 export interface CodeRunnerAdapter {
   evaluate(request: DuelEvaluationRequest): Promise<DuelEvaluationResult>;
-  runLab(request: LabRunRequest): Promise<LabRunResult>;
-  evaluateMob(request: MobCodeEvalRequest): Promise<MobCodeEvalResult>;
   evaluateTowerBoss(request: TowerBossDuelRequest): Promise<DuelEvaluationResult>;
+  runScript(request: ScriptSandboxRequest): Promise<PyScriptExecResult>;
   dispose(): void;
 }
 
@@ -53,7 +49,7 @@ export class WorkerCodeRunnerAdapter implements CodeRunnerAdapter {
 
     const id = ++this.reqId;
     return new Promise<T>((resolve) => {
-      const timeout = window.setTimeout(() => {
+      const timeout = globalThis.setTimeout(() => {
         this.dispose();
         resolve(timeoutFallback());
       }, 2500);
@@ -62,7 +58,6 @@ export class WorkerCodeRunnerAdapter implements CodeRunnerAdapter {
         if (e.data.id !== id) return;
         cleanup();
         if (e.data.error) {
-          // Graceful sync fallback prevents frozen Mob/Lab screens if worker errors
           resolve(fallbackSync());
         } else if (e.data.result !== undefined) {
           resolve(e.data.result as T);
@@ -78,7 +73,7 @@ export class WorkerCodeRunnerAdapter implements CodeRunnerAdapter {
       };
 
       const cleanup = () => {
-        window.clearTimeout(timeout);
+        globalThis.clearTimeout(timeout);
         worker?.removeEventListener('message', onMessage);
         worker?.removeEventListener('error', onError);
       };
@@ -114,40 +109,6 @@ export class WorkerCodeRunnerAdapter implements CodeRunnerAdapter {
     );
   }
 
-  runLab(request: LabRunRequest): Promise<LabRunResult> {
-    return this.dispatch<LabRunResult>(
-      'RUN_LAB',
-      request,
-      () => runLabSandbox(request),
-      () => ({
-        passed: request.step.check.expectStatus === 'STEP_LIMIT',
-        triggeredExpectedError: request.step.check.expectStatus === 'STEP_LIMIT',
-        status: 'STEP_LIMIT',
-        stdout: '',
-        steps: 2000,
-        errorMessage: 'Vượt giới hạn thời gian thực thi (lặp vô hạn)',
-        feedback:
-          request.step.check.expectStatus === 'STEP_LIMIT'
-            ? 'Chính xác! Đã kích hoạt trần bước do vòng lặp vô hạn.'
-            : 'Vượt giới hạn thời gian thực thi (lặp vô hạn).',
-      })
-    );
-  }
-
-  evaluateMob(request: MobCodeEvalRequest): Promise<MobCodeEvalResult> {
-    return this.dispatch<MobCodeEvalResult>(
-      'EVAL_MOB_CODE',
-      request,
-      () => evaluateMobCodeTask(request),
-      () => ({
-        passed: false,
-        nearMiss: false,
-        steps: 2000,
-        reasonShort: 'Quá tải thời gian thực thi',
-      })
-    );
-  }
-
   evaluateTowerBoss(request: TowerBossDuelRequest): Promise<DuelEvaluationResult> {
     return this.dispatch<DuelEvaluationResult>(
       'DUEL_TOWER_BOSS',
@@ -163,6 +124,22 @@ export class WorkerCodeRunnerAdapter implements CodeRunnerAdapter {
         shouldRacePlayback: false,
         reasonShort: 'Quá tải thời gian thực thi',
         stepLimitHit: true,
+      })
+    );
+  }
+
+  runScript(request: ScriptSandboxRequest): Promise<PyScriptExecResult> {
+    return this.dispatch<PyScriptExecResult>(
+      'RUN_SCRIPT',
+      request,
+      () => runScriptSandbox(request),
+      () => ({
+        status: 'STEP_LIMIT',
+        stdout: '',
+        stdoutLines: [],
+        steps: request.maxSteps ?? 600,
+        tracePoints: [0, request.maxSteps ?? 600],
+        errorMessage: 'Quá tải thời gian thực thi (lặp vô hạn)',
       })
     );
   }

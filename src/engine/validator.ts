@@ -1,8 +1,6 @@
 import type { ShortQuest } from '../data/shortquests';
 import type {
   FloorBossSpec,
-  LabStepSpec,
-  MobCodeTaskSpec,
   OutputMatchMode,
 } from '../data/tower/types';
 import type { RandomTestPacket } from './testGenerator';
@@ -12,7 +10,7 @@ import {
   executePythonScript,
   MAX_OPERATION_STEPS,
   type PyAstSummary,
-  type RunStatus,
+  type PyScriptExecResult,
 } from './pythonRunner';
 
 export type ValidationTier =
@@ -343,227 +341,19 @@ function checkAstRequirements(
   return null;
 }
 
-export interface LabRunRequest {
-  step: LabStepSpec;
+export interface ScriptSandboxRequest {
   code: string;
+  stdinLines?: string[];
+  preboundVars?: Record<string, unknown>;
+  maxSteps?: number;
 }
 
-export interface LabRunResult {
-  passed: boolean;
-  triggeredExpectedError: boolean;
-  status: RunStatus;
-  stdout: string;
-  steps: number;
-  errorMessage?: string;
-  errorLine?: number;
-  feedback: string;
-}
-
-export function runLabSandbox(req: LabRunRequest): LabRunResult {
-  const { step, code } = req;
-  const run = executePythonScript(code, {
-    stdinLines: step.stdinLines,
-    preboundVars: step.preboundVars,
+export function runScriptSandbox(req: ScriptSandboxRequest): PyScriptExecResult {
+  return executePythonScript(req.code, {
+    stdinLines: req.stdinLines,
+    preboundVars: req.preboundVars,
+    maxSteps: req.maxSteps ?? 600,
   });
-
-  const expectedStatus = step.check.expectStatus ?? 'OK';
-
-  // Intentional Error-Lab experiment: student succeeds by triggering the target Python error!
-  if (expectedStatus !== 'OK') {
-    const statusMatched = run.status === expectedStatus;
-    const msgMatched =
-      !step.check.errorIncludes ||
-      (run.errorMessage ?? '').toLowerCase().includes(step.check.errorIncludes.toLowerCase());
-
-    if (statusMatched && msgMatched) {
-      return {
-        passed: true,
-        triggeredExpectedError: true,
-        status: run.status,
-        stdout: run.stdout,
-        steps: run.steps,
-        errorMessage: run.errorMessage,
-        errorLine: run.errorLine,
-        feedback: `Chính xác! Bạn đã bắt được lỗi mục tiêu (${run.errorMessage ?? run.status}).`,
-      };
-    }
-    if (run.status === 'OK') {
-      return {
-        passed: false,
-        triggeredExpectedError: false,
-        status: run.status,
-        stdout: run.stdout,
-        steps: run.steps,
-        feedback: 'Mã chạy không lỗi — hãy giữ nguyên lỗi theo hướng dẫn để quan sát Python báo lỗi gì!',
-      };
-    }
-    return {
-      passed: false,
-      triggeredExpectedError: false,
-      status: run.status,
-      stdout: run.stdout,
-      steps: run.steps,
-      errorMessage: run.errorMessage,
-      errorLine: run.errorLine,
-      feedback: `Đã báo lỗi khác (${run.errorMessage ?? run.status}). Xem lại gợi ý bước này.`,
-    };
-  }
-
-  // Normal OK Lab step
-  if (run.status !== 'OK') {
-    return {
-      passed: false,
-      triggeredExpectedError: false,
-      status: run.status,
-      stdout: run.stdout,
-      steps: run.steps,
-      errorMessage: run.errorMessage,
-      errorLine: run.errorLine,
-      feedback: `Dòng ${run.errorLine ?? 1}: ${run.errorMessage ?? 'Lỗi thực thi'}`,
-    };
-  }
-
-  const astErr = checkAstRequirements(run.astSummary, step.check);
-  if (astErr) {
-    return {
-      passed: false,
-      triggeredExpectedError: false,
-      status: run.status,
-      stdout: run.stdout,
-      steps: run.steps,
-      feedback: astErr,
-    };
-  }
-
-  if (step.check.expectStdout !== undefined) {
-    const ok = compareScriptOutput(run.stdout, step.check.expectStdout, step.check.matchMode ?? 'tokens');
-    if (!ok) {
-      const hintNear = isScriptNearMiss(run.stdout, step.check.expectStdout);
-      return {
-        passed: false,
-        triggeredExpectedError: false,
-        status: run.status,
-        stdout: run.stdout,
-        steps: run.steps,
-        feedback: hintNear ?? `Đầu ra chưa khớp (cần: ${step.check.expectStdout})`,
-      };
-    }
-  }
-
-  if (step.check.expectStdoutIncludes !== undefined) {
-    if (!run.stdout.includes(step.check.expectStdoutIncludes)) {
-      return {
-        passed: false,
-        triggeredExpectedError: false,
-        status: run.status,
-        stdout: run.stdout,
-        steps: run.steps,
-        feedback: `Kết quả cần chứa '${step.check.expectStdoutIncludes}'`,
-      };
-    }
-  }
-
-  return {
-    passed: true,
-    triggeredExpectedError: false,
-    status: run.status,
-    stdout: run.stdout,
-    steps: run.steps,
-    feedback: 'Hoàn thành bước Lab!',
-  };
-}
-
-export interface MobCodeEvalRequest {
-  task: MobCodeTaskSpec;
-  playerCode: string;
-  shieldAvailable: boolean;
-}
-
-export interface MobCodeEvalResult {
-  passed: boolean;
-  nearMiss: boolean;
-  steps: number;
-  stdout?: string;
-  reasonShort: string;
-  errorLine?: number;
-}
-
-export function evaluateMobCodeTask(req: MobCodeEvalRequest): MobCodeEvalResult {
-  const { task, playerCode, shieldAvailable } = req;
-  let totalSteps = 0;
-  let lastStdout = '';
-
-  for (let i = 0; i < task.cases.length; i++) {
-    const tc = task.cases[i];
-    if (task.execMode === 'script') {
-      const r = executePythonScript(playerCode, {
-        stdinLines: tc.stdinLines,
-        preboundVars: tc.preboundVars,
-      });
-      totalSteps += r.steps;
-      lastStdout = r.stdout;
-      if (r.status !== 'OK') {
-        return {
-          passed: false,
-          nearMiss: shieldAvailable && r.status !== 'STEP_LIMIT',
-          steps: totalSteps,
-          stdout: lastStdout,
-          reasonShort: `Dòng ${r.errorLine ?? 1}: ${r.errorMessage ?? 'Lỗi cú pháp'}`,
-          errorLine: r.errorLine ?? 1,
-        };
-      }
-      if (task.requireBinOp) {
-        const astErr = checkAstRequirements(r.astSummary, { requireBinOp: task.requireBinOp });
-        if (astErr) {
-          return { passed: false, nearMiss: shieldAvailable, steps: totalSteps, stdout: lastStdout, reasonShort: astErr };
-        }
-      }
-      const exp = tc.expectedStdout ?? '';
-      if (!compareScriptOutput(r.stdout, exp, task.matchMode ?? 'tokens')) {
-        const nearMsg = isScriptNearMiss(r.stdout, exp);
-        return {
-          passed: false,
-          nearMiss: shieldAvailable && (Boolean(nearMsg) || i > 0),
-          steps: totalSteps,
-          stdout: lastStdout,
-          reasonShort: nearMsg ?? `Test ${i + 1}: nhận '${r.stdout.trim() || '(trống)'}' ≠ '${exp}'`,
-        };
-      }
-    } else {
-      const fnName = task.fnName ?? 'solve';
-      const r = executePythonFunction(playerCode, fnName, tc.args ?? []);
-      totalSteps += r.steps;
-      lastStdout = r.stdout ?? '';
-      if (r.status !== 'OK') {
-        return {
-          passed: false,
-          nearMiss: shieldAvailable && r.status !== 'STEP_LIMIT',
-          steps: totalSteps,
-          stdout: lastStdout,
-          reasonShort: `Dòng ${r.errorLine ?? 1}: ${r.errorMessage ?? 'Lỗi hàm'}`,
-          errorLine: r.errorLine ?? 1,
-        };
-      }
-      if (!deepEqual(r.output, tc.expectedReturn)) {
-        const nm = isNearMissOutput(r.output, tc.expectedReturn) || i > 0;
-        return {
-          passed: false,
-          nearMiss: shieldAvailable && nm,
-          steps: totalSteps,
-          stdout: lastStdout,
-          reasonShort: `Test ${i + 1}: nhận ${formatShort(r.output)} ≠ ${formatShort(tc.expectedReturn)}`,
-        };
-      }
-    }
-  }
-
-  return {
-    passed: true,
-    nearMiss: false,
-    steps: Math.max(1, Math.round(totalSteps / Math.max(1, task.cases.length))),
-    stdout: lastStdout,
-    reasonShort: `Chuẩn xác (${task.cases.length}/${task.cases.length} test) · Kết liễu Quái!`,
-  };
 }
 
 export interface TowerBossDuelRequest {

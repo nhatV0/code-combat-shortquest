@@ -1,4 +1,4 @@
-import type { AssetKey } from '../../assets/assetManifest';
+import type { AssetKey } from '../../render/assetManifest';
 import { getFloorV4Spec, type Stage1BlockItem, type Stage2DebugLine } from './towerV4Data';
 
 export function getZoneBgKey(floorNum: number): AssetKey {
