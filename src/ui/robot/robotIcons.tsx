@@ -266,3 +266,89 @@ export function commandSnippet(command: string): string {
   if (vars[command]) return `${vars[command]} = ${command}()`;
   return `${command}()`;
 }
+
+type Gem = 'blue' | 'green' | 'red' | 'purple';
+const GEM_ASSET: Record<Gem, AssetKey> = { blue: 'robotBtnBlue', green: 'robotBtnGreen', red: 'robotBtnRed', purple: 'robotBtnPurple' };
+
+/** Round carved-gold gem button (Gemini-painted) with an icon on the gem and an optional caption under it. */
+export function GemButton({
+  gem = 'blue',
+  label,
+  showLabel = true,
+  icon,
+  onClick,
+  disabled,
+  pressed,
+  size = 'h-11 w-11',
+}: {
+  gem?: Gem;
+  label: string;
+  showLabel?: boolean;
+  icon: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  pressed?: boolean;
+  size?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={pressed}
+      aria-label={label}
+      title={label}
+      className="group flex min-w-[48px] cursor-pointer flex-col items-center gap-0.5 font-code text-[10px] font-bold text-[#FFF8E7] transition select-none active:scale-[0.94] focus-visible:outline-2 focus-visible:outline-[#F7C95C] disabled:cursor-not-allowed disabled:opacity-45"
+    >
+      <span className={`relative flex items-center justify-center ${size} ${pressed ? 'drop-shadow-[0_0_10px_rgba(247,201,92,0.9)]' : 'drop-shadow-[0_3px_6px_rgba(0,0,0,0.5)]'} group-hover:brightness-115`}>
+        <img src={assetUrl(GEM_ASSET[gem])} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full object-contain" />
+        <span className="relative text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">{icon}</span>
+      </span>
+      {showLabel && <span className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">{label}</span>}
+    </button>
+  );
+}
+
+/** Carved shield tab (Gemini-painted), gold when active and navy when idle. */
+export function TabButton({
+  active,
+  onClick,
+  disabled,
+  children,
+  label,
+  className = 'min-h-[38px] min-w-[52px] px-3',
+}: {
+  active: boolean;
+  onClick: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={active}
+      aria-label={label}
+      title={label}
+      className={`relative inline-flex cursor-pointer items-center justify-center gap-1 font-code text-xs font-black transition select-none active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-[#F7C95C] disabled:cursor-not-allowed disabled:opacity-50 ${
+        active ? 'text-[#2B1B10]' : 'text-[#FFF8E7]'
+      } ${className}`}
+    >
+      <img
+        src={assetUrl(active ? 'robotTabActive' : 'robotTabIdle')}
+        alt=""
+        draggable={false}
+        className="pointer-events-none absolute inset-0 h-full w-full object-fill drop-shadow-[0_3px_6px_rgba(0,0,0,0.45)]"
+      />
+      <span className={`relative flex items-center gap-1 ${active ? 'drop-shadow-[0_1px_0_rgba(255,248,231,0.6)]' : 'drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]'}`}>{children}</span>
+    </button>
+  );
+}
+
+/** Absolute url() for CSS custom properties: a relative url inside a variable would resolve against the stylesheet. */
+export function cssAssetUrl(key: AssetKey): string {
+  return `url("${new URL(assetUrl(key), document.baseURI).href}")`;
+}

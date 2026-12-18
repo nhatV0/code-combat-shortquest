@@ -28,7 +28,8 @@ const OBSTACLE_ASSET: Record<string, AssetKey> = {
 function carriageAsset(dir: Heading): { key: AssetKey; flip: boolean } {
   if (dir === 'N') return { key: 'robotCarriageBack', flip: false };
   if (dir === 'S') return { key: 'robotCarriageFront', flip: false };
-  return { key: 'robotCarriageSide', flip: dir === 'W' };
+  // Pure side profile (faces right) for horizontal travel; mirrored when heading west.
+  return { key: 'robotCarriageProfile', flip: dir === 'W' };
 }
 
 const HEADING_LABEL: Record<Heading, string> = { N: 'Bắc (lên)', E: 'Đông (phải)', S: 'Nam (xuống)', W: 'Tây (trái)' };
@@ -93,7 +94,7 @@ export function RobotGridBoard({ world, frames, playhead, stepMs }: RobotGridBoa
 
   return (
     <div
-      className="relative w-full overflow-hidden rounded-2xl border-2 border-[#C88F2B] bg-[#3B4A2F] shadow-[0_10px_30px_rgba(8,12,24,0.55)]"
+      className="relative w-full overflow-hidden rounded-md bg-[#3B4A2F]"
       style={{ aspectRatio: `${width} / ${height}` }}
       role="img"
       aria-label={`Bản đồ ${height} hàng × ${width} cột. Cỗ xe ở hàng ${state.pose.r}, cột ${state.pose.c}, hướng ${HEADING_LABEL[state.pose.dir]}. Còn ${liveMonsters.length} quái, ${state.gems.size} Pha Lê.`}
@@ -235,7 +236,7 @@ export function RobotGridBoard({ world, frames, playhead, stepMs }: RobotGridBoa
             alt="Cỗ xe ma thuật của Pháp Sư"
             draggable={false}
             className="h-full w-full object-contain p-[2%] select-none drop-shadow-[0_4px_4px_rgba(0,0,0,0.55)]"
-            style={{ transform: `scale(${car.flip ? -1.18 : 1.18}, 1.18)` }}
+            style={{ transform: `scale(${(car.flip ? -1 : 1) * (car.key === 'robotCarriageProfile' ? 1.45 : 1.18)}, ${car.key === 'robotCarriageProfile' ? 1.45 : 1.18})` }}
           />
         </div>
       </div>

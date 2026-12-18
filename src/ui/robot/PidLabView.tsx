@@ -30,7 +30,7 @@ function StopTrack({ lab, cur, target }: { lab: PidLabKind; cur: PidSample | nul
   const pct = (v: number) => `${(Math.max(-0.4, Math.min(span, v)) / span) * 88 + 4}%`;
   return (
     <div
-      className="relative h-36 w-full overflow-hidden rounded-2xl border-2 border-[#C88F2B] bg-gradient-to-b from-[#8EC5E8] to-[#CFE7C3] sm:h-44"
+      className="relative h-36 w-full overflow-hidden rounded-md bg-gradient-to-b from-[#8EC5E8] to-[#CFE7C3] sm:h-44"
       role="img"
       aria-label={`Cỗ xe ở vị trí ${x.toFixed(2)}, đích ở ${target}.`}
     >
@@ -61,9 +61,9 @@ function StopTrack({ lab, cur, target }: { lab: PidLabKind; cur: PidSample | nul
       />
       {/* Carriage */}
       <img
-        src={assetUrl('robotCarriageSide')}
+        src={assetUrl('robotCarriageProfile')}
         alt="Cỗ xe ma thuật"
-        className="absolute bottom-[24%] h-[52%] -translate-x-[78%] object-contain drop-shadow-[0_4px_4px_rgba(0,0,0,0.45)]"
+        className="absolute bottom-[24%] h-[46%] -translate-x-[85%] object-contain drop-shadow-[0_4px_4px_rgba(0,0,0,0.45)]"
         style={{ left: pct(x) }}
         draggable={false}
       />
@@ -91,7 +91,7 @@ function LineTrack({ shown, cur }: { shown: PidSample[]; cur: PidSample | null }
   }, []);
   const trail = shown.map((s) => `${s.x.toFixed(2)},${(H / 2 - s.y).toFixed(3)}`).join(' ');
   return (
-    <div className="relative w-full overflow-hidden rounded-2xl border-2 border-[#C88F2B] bg-[#3B4A2F]" role="img" aria-label="Đường Rune cong và vệt đi của cỗ xe">
+    <div className="relative w-full overflow-hidden rounded-md bg-[#3B4A2F]" role="img" aria-label="Đường Rune cong và vệt đi của cỗ xe">
       <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" preserveAspectRatio="xMidYMid meet">
         <defs>
           <pattern id="cobble" width="1.2" height="1.2" patternUnits="userSpaceOnUse">
@@ -104,11 +104,11 @@ function LineTrack({ shown, cur }: { shown: PidSample[]; cur: PidSample | null }
         {trail && <polyline points={trail} fill="none" stroke="#F7C95C" strokeWidth="0.08" strokeDasharray="0.25 0.12" />}
         {cur && (
           <image
-            href={assetUrl('robotCarriageSide')}
-            x={cur.x - 1.2}
-            y={H / 2 - cur.y - 1}
-            width="2.4"
-            height="2"
+            href={assetUrl('robotCarriageProfile')}
+            x={cur.x - 1.5}
+            y={H / 2 - cur.y - 0.75}
+            width="3"
+            height="1.5"
             preserveAspectRatio="xMidYMid meet"
           />
         )}
@@ -131,7 +131,7 @@ function PidChart({ lab, samples, shown }: { lab: PidLabKind; samples: PidSample
   const uPts = shown.map((s) => `${tx(s.t).toFixed(2)},${uy(s.u).toFixed(2)}`).join(' ');
   const tol = spec.tolerance;
   return (
-    <figure className="rounded-2xl border-2 border-[#C88F2B]/70 bg-[#131A26] p-3">
+    <figure className="rounded-md bg-[#131A26] p-3">
       <figcaption className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-code text-[11px] font-bold">
         <span className="text-[#FFF8E7]">⏱ {spec.duration}s</span>
         <span className="flex items-center gap-1 text-[#7DD3FC]">

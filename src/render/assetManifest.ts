@@ -1,5 +1,5 @@
 export const ASSET_BASE_URL = import.meta.env.BASE_URL || './';
-export const ASSET_VERSION = '20261218r';
+export const ASSET_VERSION = '20261218u';
 
 export const ASSETS = {
   // Fantasy Kingdom Login, City & Tower v3/v4 (16 runtime assets)
@@ -102,6 +102,18 @@ export const ASSETS = {
   robotCompass: 'robot/icon_compass.png',
   robotReins: 'robot/icon_reins.png',
   robotMazeScroll: 'robot/icon_maze_scroll.png',
+  robotCarriageProfile: 'robot/carriage_profile.png',
+  robotBlockGold: 'robot/block_gold.png',
+  robotBlockRed: 'robot/block_red.png',
+  robotBlockBlue: 'robot/block_blue.png',
+  robotBlockGreen: 'robot/block_green.png',
+  robotBlockPurple: 'robot/block_purple.png',
+  robotBtnBlue: 'robot/btn_round_blue.png',
+  robotBtnGreen: 'robot/btn_round_green.png',
+  robotBtnRed: 'robot/btn_round_red.png',
+  robotBtnPurple: 'robot/btn_round_purple.png',
+  robotTabActive: 'robot/tab_active.png',
+  robotTabIdle: 'robot/tab_idle.png',
 
   // Shared Gate, VFX & UI Icons
   outputGateBase: 'props/output_gate_base.png',
