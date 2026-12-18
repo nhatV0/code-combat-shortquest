@@ -71,6 +71,8 @@ interface CodeEditorProps {
   onSubmitShortcut: () => void;
   disabled?: boolean;
   focusTrigger: number;
+  /** Insert `text` as a new line below the cursor line (same indent). Bump `id` to trigger. */
+  insertRequest?: { text: string; id: number } | null;
   /** v8: dòng lỗi cần tô đỏ (1-based), null để xoá. */
   errorLine?: number | null;
   ariaLabel?: string;
@@ -82,6 +84,7 @@ export function CodeEditor({
   onSubmitShortcut,
   disabled = false,
   focusTrigger,
+  insertRequest,
   errorLine = null,
   ariaLabel = 'Khung viết hàm Python',
 }: CodeEditorProps) {
@@ -153,6 +156,27 @@ export function CodeEditor({
     }
   }, [value]);
 
+  // Insert a command from the palette on a new line below the cursor, keeping indentation
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !insertRequest) return;
+    const line = view.state.doc.lineAt(view.state.selection.main.head);
+    const indent = /^\s*/.exec(line.text)?.[0] ?? '';
+    const extra = /:\s*$/.test(line.text) ? '    ' : '';
+    let insert: string;
+    let from: number;
+    if (line.text.trim() === '') {
+      from = line.from;
+      insert = indent + insertRequest.text;
+      view.dispatch({ changes: { from, to: line.to, insert }, selection: { anchor: from + insert.length } });
+    } else {
+      from = line.to;
+      insert = '\n' + indent + extra + insertRequest.text;
+      view.dispatch({ changes: { from, insert }, selection: { anchor: from + insert.length } });
+    }
+    view.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [insertRequest?.id]);
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;

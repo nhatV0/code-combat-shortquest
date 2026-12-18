@@ -8,12 +8,17 @@ import {
   type TowerBossDuelRequest,
 } from './validator';
 import type { PyScriptExecResult } from './pythonRunner';
-import type { WorkerInbound, WorkerOutbound } from './runner.worker';
+import type { PidRunRequest, RobotRunRequest, WorkerInbound, WorkerOutbound } from './runner.worker';
+import { runRobotLevel } from './robot/robotSim';
+import { runPidLab } from './robot/pidSim';
+import type { PidRunResult, RobotLevelRun } from './robot/robotTypes';
 
 export interface CodeRunnerAdapter {
   evaluate(request: DuelEvaluationRequest): Promise<DuelEvaluationResult>;
   evaluateTowerBoss(request: TowerBossDuelRequest): Promise<DuelEvaluationResult>;
   runScript(request: ScriptSandboxRequest): Promise<PyScriptExecResult>;
+  runRobot(request: RobotRunRequest): Promise<RobotLevelRun>;
+  runPid(request: PidRunRequest): Promise<PidRunResult>;
   dispose(): void;
 }
 
@@ -35,7 +40,8 @@ export class WorkerCodeRunnerAdapter implements CodeRunnerAdapter {
     kind: WorkerInbound['kind'],
     payload: unknown,
     fallbackSync: () => T,
-    timeoutFallback: () => T
+    timeoutFallback: () => T,
+    timeoutMs = 2500
   ): Promise<T> {
     let worker: Worker | null = null;
     try {
@@ -52,7 +58,7 @@ export class WorkerCodeRunnerAdapter implements CodeRunnerAdapter {
       const timeout = globalThis.setTimeout(() => {
         this.dispose();
         resolve(timeoutFallback());
-      }, 2500);
+      }, timeoutMs);
 
       const onMessage = (e: MessageEvent<WorkerOutbound>) => {
         if (e.data.id !== id) return;
@@ -141,6 +147,48 @@ export class WorkerCodeRunnerAdapter implements CodeRunnerAdapter {
         tracePoints: [0, request.maxSteps ?? 600],
         errorMessage: 'Quá tải thời gian thực thi (lặp vô hạn)',
       })
+    );
+  }
+
+  runRobot(request: RobotRunRequest): Promise<RobotLevelRun> {
+    return this.dispatch<RobotLevelRun>(
+      'RUN_ROBOT',
+      request,
+      () => runRobotLevel(request.level, request.code),
+      () => ({
+        status: 'ERROR',
+        worldIndex: 0,
+        run: {
+          status: 'ERROR',
+          frames: [],
+          message: 'Câu thần chú chạy quá lâu — có vòng lặp vô hạn không?',
+          moves: 0,
+          actions: 0,
+          stdout: '',
+        },
+        worldsPassed: 0,
+        worldsTotal: request.level.worlds.length,
+        stars: 0,
+        codeLines: 0,
+        conceptUsed: false,
+      }),
+      6000
+    );
+  }
+
+  runPid(request: PidRunRequest): Promise<PidRunResult> {
+    return this.dispatch<PidRunResult>(
+      'RUN_PID',
+      request,
+      () => runPidLab(request.lab, request.code),
+      () => ({
+        status: 'ERROR',
+        message: 'Hàm điều khiển chạy quá lâu',
+        samples: [],
+        metrics: { finalError: 0, overshoot: 0, settleTime: null, meanAbsError: 0, crashed: false },
+        stars: 0,
+      }),
+      6000
     );
   }
 

@@ -43,5 +43,6 @@
 
 ## 6. Upgrade Log
 - v6.0.0: Base hiện tại (Tháp 13 tầng, Cột Luyện Tập, 37 từ khóa F->S, ShortQuest 5 ải, save v4).
+- v8.0.0: Học Viện Cỗ Xe Ma Thuật — chế độ lập trình robot trên lưới ô (21 màn, 6 chương: tuần tự, vòng lặp/hàm, cảm biến, dò line, mê cung BFS, PID). Xem docs/ROBOT_SPEC.md.
 - v7.0.0: Hoàn tất release — Chặng 3 1-Shot, Thuần Fantasy 100% (84 Runtime Assets), Web Worker toàn diện, 5 lớp + Vitest (14/14), Ambient VFX & Audio visibilitychange, CI/CD 2 job.
 - v8.0.0: Đấu trường Code — 1 Robot + ngân hàng 18 đề theo 3 cấp, đoán thuật toán từ ví dụ, gợi ý 3 tầng + gợi ý theo lỗi, luật chấm "đúng trước, nhanh sau" (sửa B1, B2, B4, B5, B6, B7), log + Xuất CSV cho giáo viên, Vitest 94 test.

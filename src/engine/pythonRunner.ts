@@ -31,6 +31,30 @@ export interface PyScriptOptions {
   stdinLines?: string[];
   preboundVars?: Record<string, unknown>;
   maxSteps?: number;
+  /** Host (JS) functions exposed as Python builtins, e.g. robot commands. Throw to halt the script. */
+  hostFunctions?: Record<string, HostFunction>;
+}
+
+/** A JS function callable from Python. Receives plain JS args and the calling source line. */
+export type HostFunction = (args: unknown[], line: number) => unknown;
+
+function registerHostFunctions(env: Env, fns: Record<string, HostFunction> | undefined): void {
+  if (!fns) return;
+  for (const [name, fn] of Object.entries(fns)) {
+    env.set(name, {
+      __pyType: 'builtin',
+      name,
+      call: (args, _kw, rt, line) => {
+        rt.tick(1);
+        try {
+          return jsToPy(fn(args.map((a) => pyToJs(a)), line));
+        } catch (err) {
+          if (err instanceof PyRuntimeError || err instanceof StepLimitError) throw err;
+          throw new PyRuntimeError(err instanceof Error ? err.message : String(err), line);
+        }
+      },
+    });
+  }
 }
 
 export interface PyScriptExecResult {
@@ -2168,6 +2192,7 @@ export function executePythonScript(code: string, options: PyScriptOptions = {})
         env.set(k, pyVal, isF);
       }
     }
+    registerHostFunctions(env, options.hostFunctions);
 
     rt.execStmts(program, env);
     const stdout = rt.stdoutChunks.join('');
@@ -2312,5 +2337,63 @@ export function executePythonFunction(
       errorMessage: err instanceof Error ? err.message : 'Lỗi thực thi không xác định',
       errorLine: 1,
     };
+  }
+}
+
+export interface ClosedLoopResult {
+  status: RunStatus;
+  ticks: number;
+  errorMessage?: string;
+  errorLine?: number;
+  stdout: string;
+}
+
+/**
+ * Parse & run a module once, then call `fnName` repeatedly in a closed loop.
+ * `nextArgs(prevOutput, tick)` returns the next argument list, or null to stop.
+ * Used by the PID lab: Python controller <-> JS physics simulation.
+ */
+export function executePythonClosedLoop(
+  code: string,
+  fnName: string,
+  nextArgs: (prevOutput: unknown, tick: number) => unknown[] | null,
+  options: { maxTicks?: number; maxStepsPerCall?: number } = {}
+): ClosedLoopResult {
+  const rt = new Runtime();
+  const maxTicks = options.maxTicks ?? 2000;
+  const perCall = options.maxStepsPerCall ?? 400;
+  rt.maxSteps = MAX_OPERATION_STEPS;
+  let tick = 0;
+  try {
+    const program = new Parser(tokenize(code)).parseProgram();
+    const env = createGlobalEnv();
+    rt.execStmts(program, env);
+    const fn = env.get(fnName);
+    if (!fn || !isPyObj(fn, 'fn')) {
+      return { status: 'SYNTAX_ERROR', ticks: 0, errorMessage: `Thiếu định nghĩa hàm '${fnName}(...)'`, errorLine: 1, stdout: '' };
+    }
+    let out: unknown = null;
+    for (tick = 0; tick < maxTicks; tick++) {
+      const args = nextArgs(out, tick);
+      if (args === null) break;
+      rt.steps = 0;
+      rt.maxSteps = perCall;
+      rt.tracePoints = [0];
+      rt.lastCallArgFloats = args.map((a) => typeof a === 'number');
+      out = pyToJs(rt.callFunction(fn, args.map((a) => jsToPy(a)), {}, 1));
+    }
+    return { status: 'OK', ticks: tick, stdout: rt.stdoutChunks.join('') };
+  } catch (err) {
+    const stdout = rt.stdoutChunks.join('');
+    if (err instanceof StepLimitError) {
+      return { status: 'STEP_LIMIT', ticks: tick, errorMessage: 'Hàm điều khiển chạy quá lâu (có vòng lặp vô hạn?)', stdout };
+    }
+    if (err instanceof PySyntaxError) {
+      return { status: 'SYNTAX_ERROR', ticks: tick, errorMessage: err.message, errorLine: err.line, stdout };
+    }
+    if (err instanceof PyRuntimeError) {
+      return { status: 'RUNTIME_ERROR', ticks: tick, errorMessage: err.message, errorLine: err.line, stdout };
+    }
+    return { status: 'RUNTIME_ERROR', ticks: tick, errorMessage: err instanceof Error ? err.message : 'Lỗi thực thi', errorLine: 1, stdout };
   }
 }

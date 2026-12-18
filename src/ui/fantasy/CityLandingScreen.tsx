@@ -23,6 +23,9 @@ interface CityLandingScreenProps {
   muted: boolean;
   onEnterTower: () => void;
   onEnterShortQuest: () => void;
+  onEnterRobot: () => void;
+  robotClearedLevels: number;
+  robotTotalLevels: number;
   onToggleMute: () => void;
   onResetEverything: () => void;
   onBackToLogin: () => void;
@@ -48,6 +51,9 @@ export function CityLandingScreen({
   muted,
   onEnterTower,
   onEnterShortQuest,
+  onEnterRobot,
+  robotClearedLevels,
+  robotTotalLevels,
   onToggleMute,
   onResetEverything,
   onBackToLogin,
@@ -103,6 +109,15 @@ export function CityLandingScreen({
 
   const handleTapDungeonSlot = (slot: CityDungeonSlotSpec) => {
     if (fsm === 'BUILDING_ENTERING') return;
+    if (slot.activeMode === 'ROBOT') {
+      setFsm('BUILDING_ENTERING');
+      soundFx.playPortalEnter();
+      enterTimerRef.current = window.setTimeout(() => {
+        enterTimerRef.current = null;
+        onEnterRobot();
+      }, 320);
+      return;
+    }
     soundFx.playLockedSlot();
     setLockedToast({ name: slot.name, hint: slot.hint });
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
@@ -296,9 +311,26 @@ export function CityLandingScreen({
                     draggable={false}
                   />
                 </div>
-                <span className="pointer-events-none absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#38BDF8]/70 bg-[#1E2538]/92 px-2 py-0.5 font-code text-[10px] font-bold text-[#FFF8E7] opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
-                  {slot.name} · Chưa mở
-                </span>
+                {slot.activeMode && (
+                  <img
+                    src={assetUrl('robotCarriageSide')}
+                    alt=""
+                    draggable={false}
+                    className="pointer-events-none absolute left-1/2 top-[38%] w-[78%] -translate-x-1/2 -translate-y-1/2 object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.5)] transition-transform duration-200 group-hover:scale-110"
+                  />
+                )}
+                {slot.activeMode ? (
+                  <span className="pointer-events-none absolute -bottom-7 left-1/2 flex -translate-x-1/2 flex-col items-center whitespace-nowrap rounded-xl border-2 border-[#F7C95C] bg-[#1E2538]/95 px-2.5 py-1 shadow-[0_8px_22px_rgba(14,20,34,0.52)]">
+                    <span className="font-fantasy text-[11px] font-bold tracking-wide text-[#FFF8E7]">HỌC VIỆN CỖ XE</span>
+                    <span className="font-code text-[10px] font-bold text-[#7DD3FC]">
+                      Robot · {robotClearedLevels}/{robotTotalLevels} màn
+                    </span>
+                  </span>
+                ) : (
+                  <span className="pointer-events-none absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-[#38BDF8]/70 bg-[#1E2538]/92 px-2 py-0.5 font-code text-[10px] font-bold text-[#FFF8E7] opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+                    {slot.name} · Chưa mở
+                  </span>
+                )}
               </button>
             ))}
 
@@ -417,7 +449,7 @@ export function CityLandingScreen({
 
         {/* Mobile Quick-Access Royal Dock (< 768px) so 375px screens also enter either fortress in 1 tap */}
         <nav
-          aria-label="Lối vào nhanh 2 thành trì"
+          aria-label="Lối vào nhanh các khu"
           className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-center gap-2.5 border-t-2 border-[#C88F2B] bg-[#1E2538]/95 px-3 py-2.5 backdrop-blur-xs md:hidden"
         >
           {CITY_BUILDINGS.map((b) => (
@@ -435,6 +467,15 @@ export function CityLandingScreen({
               </span>
             </button>
           ))}
+          <button
+            type="button"
+            disabled={isEntering}
+            onClick={onEnterRobot}
+            className="flex min-h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-[#C88F2B] bg-[#0E7490] px-3 py-2 font-fantasy text-xs font-bold text-[#FFFFFF] shadow-sm active:scale-[0.98] disabled:opacity-60"
+          >
+            <img src={assetUrl('robotCarriageSide')} alt="" className="h-5 w-6 object-contain" />
+            <span className="truncate">Robot</span>
+          </button>
         </nav>
       </main>
     </div>
